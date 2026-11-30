@@ -1,0 +1,43 @@
+[project]
+name = "api"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "ankitsharma34", email = "ankitsharma04.iiits@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "chromadb>=1.5.9",
+    "fastapi>=0.165.0",
+    "langchain>=1.5.2",
+    "langchain-google-genai>=4.5.3",
+    "pdfplumber>=0.11.11",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "python-docx>=1.2.0",
+    "python-dotenv>=1.2.4",
+    "sentence-transformers>=6.3.0",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[project.scripts]
+api = "api:main"
+
+[build-system]
+requires = ["uv_build>=0.12.18,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]

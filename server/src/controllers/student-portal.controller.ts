@@ -15,9 +15,7 @@ import {
 } from "../validators/student.validator.js";
 import { formatRelativeTime } from "../utils/time.utils.js";
 
-function routeParam(
-  value: string | string[] | undefined,
-): string | undefined {
+function routeParam(value: string | string[] | undefined): string | undefined {
   if (value == null) return undefined;
   return Array.isArray(value) ? value[0] : value;
 }
@@ -42,9 +40,7 @@ function mapNotification(n: {
     message: n.title ? `${n.title}: ${n.message}` : n.message,
     time: formatRelativeTime(n.createdAt),
     read: n.read,
-    type: successUiTypes.has(n.type)
-      ? ("success" as const)
-      : ("info" as const),
+    type: successUiTypes.has(n.type) ? ("success" as const) : ("info" as const),
   };
 }
 
@@ -67,7 +63,12 @@ export const listJobs = async (req: Request, res: Response): Promise<void> => {
     const parsed = jobListQuerySchema.safeParse(req.query);
     const f = parsed.success
       ? parsed.data
-      : { sort: "newest" as const, keyword: undefined, location: undefined, skills: undefined };
+      : {
+          sort: "newest" as const,
+          keyword: undefined,
+          location: undefined,
+          skills: undefined,
+        };
     const listFilters: {
       keyword?: string;
       location?: string;
@@ -77,7 +78,10 @@ export const listJobs = async (req: Request, res: Response): Promise<void> => {
     if (f.keyword !== undefined) listFilters.keyword = f.keyword;
     if (f.location !== undefined) listFilters.location = f.location;
     if (f.skills !== undefined) listFilters.skills = f.skills;
-    const data = await studentInternshipService.listJobs(req.user!.userId, listFilters);
+    const data = await studentInternshipService.listJobs(
+      req.user!.userId,
+      listFilters,
+    );
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     console.error(error);
@@ -90,7 +94,9 @@ export const listRecommended = async (
   res: Response,
 ): Promise<void> => {
   try {
-    const data = await studentInternshipService.getRecommended(req.user!.userId);
+    const data = await studentInternshipService.getRecommended(
+      req.user!.userId,
+    );
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     console.error(error);
@@ -145,7 +151,10 @@ export const getMatchScore = async (
   }
 };
 
-export const applyToJob = async (req: Request, res: Response): Promise<void> => {
+export const applyToJob = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
     const jobId = routeParam(req.params["jobId"]);
     if (!jobId) {
@@ -169,7 +178,9 @@ export const listApplications = async (
   res: Response,
 ): Promise<void> => {
   try {
-    const data = await studentApplicationService.listForStudent(req.user!.userId);
+    const data = await studentApplicationService.listForStudent(
+      req.user!.userId,
+    );
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     console.error(error);
@@ -243,13 +254,17 @@ export const patchStudentProfile = async (
     if (body.experienceSummary !== undefined) {
       update.experienceSummary = body.experienceSummary;
     }
-    if (body.studentSkills !== undefined) update.studentSkills = body.studentSkills;
+    if (body.studentSkills !== undefined)
+      update.studentSkills = body.studentSkills;
     if (body.studentProjects !== undefined) {
       update.studentProjects = body.studentProjects;
     }
-    if (body.achievements !== undefined) update.achievements = body.achievements;
-    if (body.targetJobRole !== undefined) update.targetJobRole = body.targetJobRole;
-    if (body.targetSalary !== undefined) update.targetSalary = body.targetSalary;
+    if (body.achievements !== undefined)
+      update.achievements = body.achievements;
+    if (body.targetJobRole !== undefined)
+      update.targetJobRole = body.targetJobRole;
+    if (body.targetSalary !== undefined)
+      update.targetSalary = body.targetSalary;
     if (body.targetCompanies !== undefined) {
       update.targetCompanies = body.targetCompanies;
     }
@@ -314,13 +329,23 @@ export const postResumeUpload = async (
     const publicPath = `/uploads/resumes/${file.filename}`;
     const fileUrl = `${base}${publicPath}`;
 
-    const user = await User.findById(req.user!.userId).select("name email");
-    const parsed = studentProfileService.parseResumeStub(
-      user?.name ?? "Student",
-      user?.email ?? "",
+    const user = await User.findById(req.user!.userId).select("_id");
+    if (!user) {
+      res.status(404).json({ success: false, message: "Student not found" });
+      return;
+    }
+
+    const parsed = await studentProfileService.parseAndSaveStudentResume(
+      req.user!.userId,
+      fileUrl,
+      req.file?.originalname,
     );
 
-    await studentProfileService.setResume(req.user!.userId, fileUrl, parsed);
+    await studentProfileService.setResume(
+      req.user!.userId,
+      fileUrl,
+      parsed.parsedResume,
+    );
 
     sendSuccess(res, 200, "Resume uploaded", {
       url: fileUrl,
@@ -346,15 +371,20 @@ export const postParseResume = async (
       sendError(res, 400, "fileUrl is required");
       return;
     }
-    const user = await User.findById(req.user!.userId).select("name email");
-    const data = studentProfileService.parseResumeStub(
-      user?.name ?? "Student",
-      user?.email ?? "",
+    const user = await User.findById(req.user!.userId).select("_id");
+    if (!user) {
+      res.status(404).json({ success: false, message: "Student not found" });
+      return;
+    }
+    const data = await studentProfileService.parseAndSaveStudentResume(
+      req.user!.userId,
+      parsed.data.fileUrl,
+      req.file?.originalname,
     );
     await studentProfileService.setResume(
       req.user!.userId,
-      parsed.data.fileUrl,
-      data,
+      data.resumeUrl ?? parsed.data.fileUrl,
+      data.parsedResume,
     );
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
@@ -369,8 +399,12 @@ export const postParseResume = async (
 
 export const getQuiz = async (req: Request, res: Response): Promise<void> => {
   try {
-    const skill = routeParam(req.query["skill"] as string | string[] | undefined);
-    const rawCount = routeParam(req.query["count"] as string | string[] | undefined);
+    const skill = routeParam(
+      req.query["skill"] as string | string[] | undefined,
+    );
+    const rawCount = routeParam(
+      req.query["count"] as string | string[] | undefined,
+    );
     const count = rawCount ? Number(rawCount) : undefined;
     const data = studentContentService.getQuiz(skill, count);
     sendSuccess(res, 200, "OK", data);
@@ -384,7 +418,10 @@ export const getQuiz = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-export const getRoadmap = async (req: Request, res: Response): Promise<void> => {
+export const getRoadmap = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
     const rawFields = routeParam(
       req.query["fields"] as string | string[] | undefined,
@@ -395,7 +432,10 @@ export const getRoadmap = async (req: Request, res: Response): Promise<void> => 
           .map((f) => f.trim())
           .filter(Boolean)
       : undefined;
-    const data = await studentContentService.getRoadmap(req.user!.userId, fields);
+    const data = await studentContentService.getRoadmap(
+      req.user!.userId,
+      fields,
+    );
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     if (error instanceof AppError) {
@@ -432,7 +472,10 @@ export const patchRoadmapTask = async (
   }
 };
 
-export const getCourses = async (req: Request, res: Response): Promise<void> => {
+export const getCourses = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
     const rawFields = routeParam(
       req.query["fields"] as string | string[] | undefined,

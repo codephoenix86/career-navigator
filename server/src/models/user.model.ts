@@ -1,5 +1,31 @@
 import { Schema, model, type Types } from "mongoose";
 
+export interface IParsedResume {
+  rawText: string;
+  skills: {
+    canonical: string;
+    rawMention: string;
+    confidence: number;
+  }[];
+  education: {
+    degree: string;
+    institution: string;
+    year: string;
+    cgpa?: string | null;
+  }[];
+  projects: {
+    title: string;
+    description: string;
+    technologies: string[];
+  }[];
+  experienceSummary: string;
+  links: Record<string, string>;
+  confidenceScore: number;
+  parsedAt: Date | null;
+  source: "ai" | "fallback";
+  note?: string;
+}
+
 // ── Interface
 export interface IUser {
   _id: Types.ObjectId;
@@ -34,7 +60,7 @@ export interface IUser {
     portfolio: string | null;
   };
   resumeUrl: string | null;
-  parsedResume: Record<string, unknown> | null;
+  parsedResume: IParsedResume | null;
   profileViews: number;
   roadmapTasks: Array<{
     id: string;

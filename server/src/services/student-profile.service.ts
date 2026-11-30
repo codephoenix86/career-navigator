@@ -1,5 +1,9 @@
-import { User } from "../models/user.model.js";
+import { User, type IParsedResume } from "../models/user.model.js";
 import { AppError } from "./auth.service.js";
+import {
+  parseResumeFile,
+  type ParsedResumeResult,
+} from "./resume-parser.service.js";
 
 const hasValue = (value: string | null | undefined): boolean =>
   typeof value === "string" && value.trim().length > 0;
@@ -120,16 +124,20 @@ class StudentProfileService {
     if (input.experienceSummary !== undefined) {
       user.experienceSummary = input.experienceSummary;
     }
-    if (input.studentSkills !== undefined) user.studentSkills = input.studentSkills;
+    if (input.studentSkills !== undefined)
+      user.studentSkills = input.studentSkills;
     if (input.studentProjects !== undefined) {
       user.studentProjects = input.studentProjects;
     }
     if (input.achievements !== undefined) {
       user.achievements = input.achievements;
     }
-    if (input.targetJobRole !== undefined) user.targetJobRole = input.targetJobRole;
-    if (input.targetSalary !== undefined) user.targetSalary = input.targetSalary;
-    if (input.targetCompanies !== undefined) user.targetCompanies = input.targetCompanies;
+    if (input.targetJobRole !== undefined)
+      user.targetJobRole = input.targetJobRole;
+    if (input.targetSalary !== undefined)
+      user.targetSalary = input.targetSalary;
+    if (input.targetCompanies !== undefined)
+      user.targetCompanies = input.targetCompanies;
     if (input.codingProfiles !== undefined) {
       user.codingProfiles = {
         ...(user.codingProfiles ?? {}),
@@ -147,7 +155,7 @@ class StudentProfileService {
   async setResume(
     studentId: string,
     resumeUrl: string,
-    parsedResume: Record<string, unknown> | null,
+    parsedResume: IParsedResume | null,
   ) {
     const user = await User.findById(studentId);
     if (!user) {
@@ -179,9 +187,75 @@ class StudentProfileService {
         gpa: string;
       }>,
       skills: [] as string[],
-      experience: [] as Array<{ title: string; company: string; duration: string }>,
+      experience: [] as Array<{
+        title: string;
+        company: string;
+        duration: string;
+      }>,
       projects: [] as Array<{ name: string; tech: string }>,
-      _note: "Structured parsing not implemented — populate skills from your profile.",
+      _note:
+        "Structured parsing not implemented — populate skills from your profile.",
+    };
+  }
+
+  mapParsedResumeToDocument(parsed: ParsedResumeResult) {
+    return {
+      rawText: parsed.raw_text,
+      skills: parsed.skills.map((s) => ({
+        canonical: s.canonical,
+        rawMention: s.raw_mention,
+        confidence: s.confidence,
+      })),
+      education: parsed.education,
+      projects: parsed.projects,
+      experienceSummary: parsed.experience_summary,
+      links: parsed.links,
+      confidenceScore: parsed.confidence_score,
+      parsedAt: new Date(),
+      source: parsed.source ?? "ai",
+    };
+  }
+
+  async parseAndSaveStudentResume(
+    userId: string,
+    resumeUrlOverride?: string,
+    originalFilename?: string,
+  ) {
+    const user = await User.findById(userId);
+    if (!user) {
+      throw new Error("Student not found");
+    }
+
+    const targetResumeUrl = resumeUrlOverride || user.resumeUrl;
+    if (!targetResumeUrl) {
+      throw new Error("No resume uploaded for this student");
+    }
+
+    const parsed = await parseResumeFile(targetResumeUrl, originalFilename);
+    const mappedResume =
+      studentProfileService.mapParsedResumeToDocument(parsed);
+
+    user.parsedResume = mappedResume;
+    if (resumeUrlOverride) {
+      user.resumeUrl = resumeUrlOverride;
+    }
+
+    // Auto-populate missing social/coding profile links if empty on User
+    if (parsed.links?.github && !user.codingProfiles?.github) {
+      user.set("codingProfiles.github", parsed.links.github);
+    }
+    if (parsed.links?.linkedin && !user.codingProfiles?.linkedin) {
+      user.set("codingProfiles.linkedin", parsed.links.linkedin);
+    }
+    if (parsed.links?.leetcode && !user.codingProfiles?.leetcode) {
+      user.set("codingProfiles.leetcode", parsed.links.leetcode);
+    }
+
+    await user.save();
+
+    return {
+      resumeUrl: user.resumeUrl,
+      parsedResume: user.parsedResume,
     };
   }
 }

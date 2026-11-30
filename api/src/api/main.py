@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.config import get_settings
 from api.middleware.auth import verify_internal_api_key
+from api.routers.skills import router as skills_router
 from api.services.vector_store import init_collections
 
 settings = get_settings()
@@ -31,6 +32,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(skills_router)
 
 
 @app.get("/health", tags=["System"])

@@ -1,4 +1,5 @@
 import api from "@/lib/axios";
+import type { ParsedResume } from "../types/resume.types";
 
 interface ApiEnvelope<T> {
   success: boolean;
@@ -96,7 +97,8 @@ interface StudentApplicationsResponse {
 
 export const studentProfileService = {
   getProfile: async (): Promise<StudentProfile> => {
-    const { data } = await api.get<ApiEnvelope<StudentProfile>>("/student/profile");
+    const { data } =
+      await api.get<ApiEnvelope<StudentProfile>>("/student/profile");
     return data.data;
   },
 
@@ -127,10 +129,20 @@ export const studentProfileService = {
     return data.data;
   },
 
+  async parseResume(
+    fileUrl: string,
+    filename?: string,
+  ): Promise<{ resumeUrl: string; parsedResume: Record<string, unknown> }> {
+    const response = await api.post("/student/resume/parse", {
+      fileUrl,
+      filename,
+    });
+    return response.data.data;
+  },
+
   getDashboardStats: async (): Promise<StudentDashboardStats> => {
-    const { data } = await api.get<ApiEnvelope<StudentDashboardStats>>(
-      "/student/dashboard",
-    );
+    const { data } =
+      await api.get<ApiEnvelope<StudentDashboardStats>>("/student/dashboard");
     return data.data;
   },
 
@@ -141,3 +153,53 @@ export const studentProfileService = {
     return data.data.applications;
   },
 };
+
+export interface SyncResumePayload {
+  existingSkills: string[];
+  selectedSkills: string[];
+  existingCodingProfiles?: Record<string, string>;
+  selectedLinks?: Record<string, string>;
+}
+
+export async function triggerResumeParse(
+  fileUrl: string,
+  filename?: string,
+): Promise<{ resumeUrl: string; parsedResume: ParsedResume }> {
+  const response = await api.post("/student/resume/parse", {
+    fileUrl,
+    filename,
+  });
+  return response.data.data;
+}
+
+export async function syncResumeToProfile({
+  existingSkills,
+  selectedSkills,
+  existingCodingProfiles = {},
+  selectedLinks = {},
+}: SyncResumePayload) {
+  // Case-insensitive deduplication preserving existing casing
+  const seen = new Set(existingSkills.map((s) => s.trim().toLowerCase()));
+  const mergedSkills = [...existingSkills];
+
+  for (const skill of selectedSkills) {
+    const trimmed = skill.trim();
+    if (trimmed && !seen.has(trimmed.toLowerCase())) {
+      seen.add(trimmed.toLowerCase());
+      mergedSkills.push(trimmed);
+    }
+  }
+
+  const mergedCodingProfiles = {
+    ...existingCodingProfiles,
+    ...Object.fromEntries(
+      Object.entries(selectedLinks).filter(([, url]) => Boolean(url?.trim())),
+    ),
+  };
+
+  const response = await api.patch("/student/profile", {
+    studentSkills: mergedSkills,
+    codingProfiles: mergedCodingProfiles,
+  });
+  return response.data.data;
+}

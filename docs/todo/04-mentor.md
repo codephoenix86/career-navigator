@@ -334,27 +334,6 @@ The Mentor module currently provides a basic set of functionalities for mentor r
 
 ---
 
-#### Commit MEN-09: AI-Assisted Assessment Generation
-
-- **Commit ID:** `MEN-09`
-- **Message:** `feat(mentor): add ai question generation with mentor review gate for assessments`
-- **Priority:** P1
-- **Responsibilities:**
-  - Add "Generate with AI" button in assessment question editor
-  - Calls `POST /api/mentor/assessments/ai-generate` which proxies to `AI-06`
-  - AI returns draft questions; mentor sees them in a review panel with "Accept / Reject / Edit" per question
-  - Only accepted questions are added to the assessment
-  - Mentor cannot publish AI questions without reviewing each one
-- **Files:**
-  - `client/src/components/mentor/AIQuestionReview.tsx` *(new)*
-  - `server/src/routes/mentor.routes.ts`
-  - `server/src/controllers/mentor-course.controller.ts`
-- **Dependencies:** `MEN-08`, `AI-06`
-- **Acceptance Criteria:** Clicking "Generate with AI" for skill "Python" returns 5 draft MCQ questions; mentor can selectively accept; accepted questions appear in the question bank
-- **Tests:** Component test for review panel; integration test for AI proxy endpoint
-
----
-
 ### Phase 5 — Live Session Enhancements
 
 **Objective:** Harden live sessions with capacity enforcement, overlap detection, and persistent attendance tracking.

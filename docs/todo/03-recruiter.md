@@ -3,7 +3,7 @@
 ## 1. Requirement Traceability Matrix
 
 | Official Requirement | Phase | Commit(s) | Current Status | Acceptance Criteria |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Internship posting | Phase 1 ✅ | REC-04, REC-05 | IMPLEMENTED | Recruiter creates active job listings |
 | Job requirement specification | Phase 2 | REC-04, REC-05 | PARTIALLY IMPLEMENTED (no eligibility) | Recruiter specifies skills, CGPA, branches, deadline |
 | Review applicants | Phase 1 ✅ | REC-07, REC-08 | PARTIALLY IMPLEMENTED (no pagination) | Recruiter views all applicants with filtering |
@@ -600,48 +600,6 @@ flowchart LR
 **Current state:** Candidate scores are entirely synthetic (bitwise jitter); recruiter dashboard has no market intelligence.  
 **Target state:** Genuine semantic match scores via AI microservice; market skill demand panel on recruiter overview.  
 **Dependencies:** Phase 4 (REC-11), `AI-04` (candidate-job matching endpoint), `AI-03` (market skill analysis), `STU-09`.
-
-#### Commit REC-19: Semantic AI Candidate-Job Matching Integration
-
-- **Commit ID:** `REC-19`
-- **Message:** `feat(recruiter): integrate semantic ai matching scores to replace synthetic candidate scores`
-- **Priority:** P0
-- **Responsibilities:**
-  - In `server/src/services/recruiter-applicant.service.ts`, replace calls to `stableMatchBreakdown` with calls to AI service (`POST /ai/match-candidate` via `ai-client.service.ts`)
-  - Cache AI match results in MongoDB for 24 hours (avoid repeated calls per applicant)
-  - Add `semanticMatchScore` and `matchExplanation` fields to Application response
-  - Update `ApplicantMatchStats.tsx` to show semantic score alongside exact skill score
-  - Graceful fallback: if AI service unavailable, use STU-09 exact match algorithm
-- **Files:**
-  - `server/src/services/recruiter-applicant.service.ts`
-  - `server/src/services/ai-client.service.ts`
-  - `client/src/components/recruiter/ApplicantMatchStats.tsx`
-  - `client/src/components/recruiter/SemanticMatchBadge.tsx` (new)
-- **Dependencies:** `AI-04`, `REC-11`, `STU-09`
-- **Expected outcomes:** Recruiters see genuine AI-powered match scores based on semantic understanding of profiles and job descriptions
-- **Acceptance Criteria:** Match score for a React developer against a React job is semantically computed (>80%); against an unrelated job (<30%); scores persist across page reloads
-- **Tests:** Integration test for AI score caching; fallback test when AI service is down
-
-#### Commit REC-20: Recruiter AI Analytics — Skill Demand Insights
-
-- **Commit ID:** `REC-20`
-- **Message:** `feat(recruiter): add market skill demand insights panel to recruiter dashboard`
-- **Priority:** P1
-- **Responsibilities:**
-  - Add a new "Market Insights" panel to `client/src/pages/recruiter/Overview.tsx`
-  - Call `GET /api/ai/market-skills?domain=` (proxied from AI-03) to get top in-demand skills
-  - Display: Top 10 skills currently demanded in the market, trend arrows (up/down)
-  - Add "Skill Demand vs Your Job Requirements" comparison showing which of recruiter's required skills align with market trends
-  - Help recruiters refine job requirements to attract more qualified candidates
-- **Files:**
-  - `client/src/pages/recruiter/Overview.tsx`
-  - `client/src/components/recruiter/MarketInsightsPanel.tsx` (new)
-  - `server/src/routes/recruiter.routes.ts`
-  - `server/src/controllers/recruiter-portal.controller.ts`
-- **Dependencies:** `AI-03`, `REC-15`, `AI-09`
-- **Expected outcomes:** Recruiters can align their job requirements with real market skill demand data
-- **Acceptance Criteria:** Insights panel shows top 10 market skills with demand scores; skill overlap with recruiter's active jobs is highlighted
-- **Tests:** Component test for MarketInsightsPanel; API integration test
 
 ---
 

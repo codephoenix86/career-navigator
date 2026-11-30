@@ -3,7 +3,7 @@
 ## 1. Requirement Traceability Matrix
 
 | Official Requirement | Phase | Commit(s) | Current Status | Acceptance Criteria |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | AI-driven student skill profiling | Phase 2 | STU-03, STU-04, AI-02 | MISSING (parseResumeStub) | Resume upload returns real extracted skills |
 | Skill-gap analysis (AI-powered) | Phase 2 | STU-10, AI-03 | PARTIALLY IMPLEMENTED | Student sees missing skills with severity scores |
 | Personalized learning paths | Phase 1 ✅ → Enhanced Phase 2 | STU-10, AI-05 | IMPLEMENTED (static tasks) | AI-driven roadmap based on gap analysis |
@@ -158,44 +158,6 @@ flowchart LR
 **Target state:** PDF and DOCX resumes are parsed on upload, skills and education extracted, and presented to the student for confirmation.  
 **Dependencies:** Phase 1, `FOUND-06` (cloud storage).
 
-#### Commit STU-03: Backend Resume Text Extraction Engine
-
-- **Suggested commit message:** `feat(student): add pdf and docx resume text extraction and skill tagging pipeline`
-- **Responsibilities:**
-  - Install and configure `pdf-parse` and `mammoth` on the backend.
-  - Build `server/src/services/resume-parser.service.ts` to extract plain text from file buffers.
-  - Implement regex and taxonomy dictionary matching against 300+ standard engineering skills.
-  - Extract candidate contact information (phone, email, links to GitHub/LinkedIn).
-- **Files/Modules Affected:**
-  - `server/package.json`
-  - `server/src/services/resume-parser.service.ts` (new)
-  - `server/src/services/student-profile.service.ts`
-  - `server/src/controllers/student-portal.controller.ts`
-- **Expected outcomes:**
-  - Uploading a resume returns real extracted text, detected skills, detected degree, and social profile links.
-- **Acceptance criteria:**
-  - A sample PDF resume containing "React, Docker, PostgreSQL" returns `{ skills: ["React", "Docker", "PostgreSQL"] }` in `parsedResume`.
-- **Tests:**
-  - Unit test in `server/src/test/resume-parser.test.ts` asserting extraction accuracy against mock PDF and DOCX buffers.
-
-#### Commit STU-04: Student Resume Review & Profile Sync UI
-
-- **Suggested commit message:** `feat(student): build resume extraction review dialog and skill auto-sync UI`
-- **Responsibilities:**
-  - Update `client/src/pages/students/ResumePage.tsx` to render structured extraction cards.
-  - Display extracted skills, education history, and projects with individual "Accept" / "Reject" chips.
-  - Provide a "Sync with Profile" button that updates `User.studentSkills` and `codingProfiles` with one click.
-- **Files/Modules Affected:**
-  - `client/src/pages/students/ResumePage.tsx`
-  - `client/src/components/ResumeUpload.tsx`
-  - `client/src/services/studentProfile.service.ts`
-- **Expected outcomes:**
-  - Students review extracted resume data immediately after upload and selectively add skills to their profile.
-- **Acceptance criteria:**
-  - Clicking "Sync Skills" adds detected skills to the student's profile without duplicate entries.
-- **Tests:**
-  - Component test for `ResumePage` verifying skill chip toggling and service dispatch.
-
 #### Commit STU-05: Weighted Profile Completeness & Improvement Recommendations
 
 - **Suggested commit message:** `feat(student): implement weighted profile completeness scoring and actionable tips`
@@ -311,23 +273,6 @@ flowchart LR
   - A student with "React.js" correctly matches a job requiring "React".
 - **Tests:**
   - Unit tests asserting scoring accuracy with aliases, missing skills, and zero-match edge cases.
-
-#### Commit STU-10: Gap-Closing Course Recommendations on Internship Detail
-
-- **Suggested commit message:** `feat(student): render gap-closing course suggestions on internship detail page`
-- **Responsibilities:**
-  - Update `InternshipDetail.tsx` to prominently display the "Skill Gap Analysis" section.
-  - For each missing skill, query published courses tagged with that skill.
-  - Render compact course cards with direct "Enroll to Bridge Skill Gap" buttons.
-- **Files/Modules Affected:**
-  - `client/src/pages/students/InternshipDetail.tsx`
-  - `client/src/services/studentCourses.service.ts`
-- **Expected outcomes:**
-  - Direct feedback loop: student identifies why they are a 60% match and can immediately enroll in a course to reach 100%.
-- **Acceptance criteria:**
-  - If a student lacks "Docker" for a DevOps internship, published Docker courses are shown in the gap recommendations section.
-- **Tests:**
-  - Component test asserting recommendation card displays when `missingSkills.length > 0`.
 
 ---
 
@@ -551,72 +496,6 @@ flowchart LR
 **Current state:** No mock interview feature exists; skill-gap widget is absent from the dashboard.  
 **Target state:** Students can conduct full AI mock interview sessions, review past sessions, and see their top skill gaps directly on the dashboard.  
 **Dependencies:** `AI-07`, `AI-08`, `AI-03`, `AI-09`, `FOUND-06`.
-
-#### Commit STU-20: Mock Interview Student UI & Session Management
-
-- **Commit ID:** `STU-20`
-- **Message:** `feat(student): build mock interview module with job-context selection and ai session ui`
-- **Priority:** P0
-- **Responsibilities:**
-  - Create `client/src/pages/students/MockInterview.tsx`
-  - Student selects a target job or skill domain to interview for
-  - Student starts an AI interview session via `POST /api/student/interview/start`
-  - Display AI-generated question in a clean chat-style interface
-  - Student types response and submits; response sent to `POST /api/student/interview/respond`
-  - Session ends after configured number of rounds (default: 5 questions)
-  - Display session summary at the end (overall score, strengths, areas to improve)
-- **Files:**
-  - `client/src/pages/students/MockInterview.tsx` (new)
-  - `client/src/components/student/InterviewSessionChat.tsx` (new)
-  - `client/src/services/mockInterview.service.ts` (new)
-  - `server/src/routes/student.routes.ts` (add interview routes)
-  - `server/src/controllers/student-interview.controller.ts` (new)
-  - `server/src/services/student-interview.service.ts` (new, calls AI service)
-- **Dependencies:** `AI-07`, `FOUND-06`
-- **Expected outcomes:** Students practice realistic job interviews powered by LLM
-- **Acceptance Criteria:** Starting a "Full Stack Developer" interview presents contextual questions; session summary appears after 5 rounds
-- **Tests:** Component test for session chat; integration test for interview start/respond cycle
-
-#### Commit STU-21: Interview Result Persistence & History Review
-
-- **Commit ID:** `STU-21`
-- **Message:** `feat(student): persist interview session results and build interview history dashboard`
-- **Priority:** P0
-- **Responsibilities:**
-  - Create `server/src/models/interview-session.model.ts`:
-    - Fields: `studentId`, `jobContext`, `questions[]`, `responses[]`, `evaluations[]`, `overallScore`, `completedAt`
-  - After each AI evaluation response, store to `InterviewSession` document
-  - Create `client/src/pages/students/InterviewHistory.tsx` listing past sessions
-  - Each session card shows: date, job context, overall score, quick tips
-  - Allow re-attempt or sharing session summary
-- **Files:**
-  - `server/src/models/interview-session.model.ts` (new)
-  - `server/src/services/student-interview.service.ts`
-  - `client/src/pages/students/InterviewHistory.tsx` (new)
-- **Dependencies:** `STU-20`, `AI-08`
-- **Acceptance Criteria:** Completing an interview saves all Q&A and scores; `/student/interview-history` lists past sessions with scores
-- **Tests:** Integration test for session persistence; component test for history list
-
-#### Commit STU-22: AI Skill-Gap Dashboard Widget
-
-- **Commit ID:** `STU-22`
-- **Message:** `feat(student): add ai-powered skill-gap analysis widget to student dashboard`
-- **Priority:** P0
-- **Responsibilities:**
-  - Add `SkillGapWidget` component to `DashboardHome.tsx`
-  - On load, call `GET /api/student/skill-gap` (which calls AI-03 internally)
-  - Display: Top 3 missing critical skills, market demand scores, direct "Take Course" action buttons
-  - Add "Full Analysis" link to detailed skill-gap page
-  - Cache results for 24 hours (avoid repeated AI calls)
-- **Files:**
-  - `client/src/components/student/SkillGapWidget.tsx` (new)
-  - `client/src/pages/students/DashboardHome.tsx`
-  - `client/src/services/skillGap.service.ts` (new)
-  - `server/src/routes/student.routes.ts`
-  - `server/src/controllers/student-portal.controller.ts`
-- **Dependencies:** `AI-03`, `AI-09`
-- **Acceptance Criteria:** Dashboard shows top skill gaps with market demand scores and actionable course links
-- **Tests:** Component test for SkillGapWidget; API integration test
 
 ---
 

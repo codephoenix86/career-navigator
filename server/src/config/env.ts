@@ -18,10 +18,7 @@ export const ENV = {
   MONGODB_URI: process.env["MONGODB_URI"] ?? "",
 
   ACCESS_TOKEN_SECRET: getEnv("ACCESS_TOKEN_SECRET", "dev-access-secret"),
-  REFRESH_TOKEN_SECRET: getEnv(
-    "REFRESH_TOKEN_SECRET",
-    "dev-refresh-secret",
-  ),
+  REFRESH_TOKEN_SECRET: getEnv("REFRESH_TOKEN_SECRET", "dev-refresh-secret"),
   ACCESS_TOKEN_EXPIRY: getEnv("ACCESS_TOKEN_EXPIRY", "15m"),
   REFRESH_TOKEN_EXPIRY: getEnv("REFRESH_TOKEN_EXPIRY", "7d"),
 
@@ -44,4 +41,9 @@ export const ENV = {
   // GITHUB_CLIENT_SECRET: getEnv("GITHUB_CLIENT_SECRET", ""),
 
   CLIENT_URL: getEnv("CLIENT_URL", "http://localhost:8080"),
+
+  aiServiceUrl: process.env.AI_SERVICE_URL || "http://localhost:8000",
+  aiServiceApiKey:
+    process.env.AI_SERVICE_API_KEY || "change-me-to-a-strong-internal-secret",
+  aiServiceTimeoutMs: Number(process.env.AI_SERVICE_TIMEOUT_MS) || 30_000,
 } as const;

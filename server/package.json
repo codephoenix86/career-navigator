@@ -16,7 +16,7 @@
   "dependencies": {
     "arctic": "^3.7.0",
     "argon2": "^0.44.0",
-    "axios": "^1.14.0",
+    "axios": "^1.21.1",
     "cheerio": "^1.2.0",
     "cookie-parser": "^1.4.7",
     "crypto": "^1.0.1",

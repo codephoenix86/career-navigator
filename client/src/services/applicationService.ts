@@ -22,19 +22,22 @@ export interface RecruiterApplicantItem {
   email: string;
   appliedFor: string;
   matchScore: number;
+  semanticMatchScore?: number;
   skills: string[];
   skillMatch: number;
-  experienceMatch: number;
-  educationMatch: number;
+  matchedSkills?: string[];
+  missingSkills?: string[];
+  matchExplanation?: string | null;
+  matchSource?: "ai" | "fallback" | null;
   status: "Pending" | "Shortlisted" | "Interview" | "Accepted" | "Rejected";
   resumeUrl: string | null;
 }
 
 export const applicationService = {
   getApplications: async (): Promise<StudentApplicationItem[]> => {
-    const { data } = await api.get<ApiEnvelope<{ applications: StudentApplicationItem[] }>>(
-      "/student/applications",
-    );
+    const { data } = await api.get<
+      ApiEnvelope<{ applications: StudentApplicationItem[] }>
+    >("/student/applications");
     return data.data.applications;
   },
 
@@ -46,10 +49,9 @@ export const applicationService = {
   },
 
   getApplicants: async (status = "all"): Promise<RecruiterApplicantItem[]> => {
-    const { data } = await api.get<ApiEnvelope<{ applicants: RecruiterApplicantItem[] }>>(
-      "/recruiter/applicants",
-      { params: { status } },
-    );
+    const { data } = await api.get<
+      ApiEnvelope<{ applicants: RecruiterApplicantItem[] }>
+    >("/recruiter/applicants", { params: { status } });
     return data.data.applicants;
   },
 
@@ -63,7 +65,9 @@ export const applicationService = {
     return data.data;
   },
 
-  uploadResume: async (file: File): Promise<{ url: string; parsedResume: Record<string, unknown> | null }> => {
+  uploadResume: async (
+    file: File,
+  ): Promise<{ url: string; parsedResume: Record<string, unknown> | null }> => {
     const formData = new FormData();
     formData.append("resume", file);
 
@@ -78,9 +82,7 @@ export const applicationService = {
     return data.data;
   },
 
-  parseResume: async (
-    fileUrl: string,
-  ): Promise<Record<string, unknown>> => {
+  parseResume: async (fileUrl: string): Promise<Record<string, unknown>> => {
     const { data } = await api.post<ApiEnvelope<Record<string, unknown>>>(
       "/student/resume/parse",
       { fileUrl },

@@ -9,6 +9,7 @@ import ProfileSummaryCard from "@/components/student/ProfileSummaryCard";
 import SkillDemandChart, {
   type SkillDemandPoint,
 } from "@/components/student/SkillDemandChart";
+import SkillGapWidget from "@/components/student/SkillGapWidget";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -293,6 +294,8 @@ const DashboardHome = () => {
       />
 
       <ProfileCompletion value={profile.profileCompletion} />
+
+      <SkillGapWidget />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatsCard

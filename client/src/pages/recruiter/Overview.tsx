@@ -2,6 +2,7 @@ import { LayoutList, UserSearch, ClipboardCheck, CalendarClock } from "lucide-re
 import { useEffect, useMemo, useState } from "react";
 import StatsCard from "@/components/StatsCard";
 import ApplicantStatusChart from "@/components/recruiter/ApplicantStatusChart";
+import MarketInsightsPanel from "@/components/recruiter/MarketInsightsPanel";
 import { recruiterPortalService } from "@/services/recruiterPortal.service";
 import type { StatusPieItem } from "@/types/recruiter.types";
 import { STATUS_PIE_DATA } from "@/constants/recruiter.constants";
@@ -73,11 +74,14 @@ const Overview = () => {
         />
       </div>
 
-      {isLoading ? (
-        <div className="h-80 animate-pulse rounded-xl border border-border bg-card" />
-      ) : (
-        <ApplicantStatusChart data={chartData} />
-      )}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {isLoading ? (
+          <div className="h-80 animate-pulse rounded-xl border border-border bg-card" />
+        ) : (
+          <ApplicantStatusChart data={chartData} />
+        )}
+        <MarketInsightsPanel />
+      </div>
     </div>
   );
 };

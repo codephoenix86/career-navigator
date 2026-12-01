@@ -5,7 +5,10 @@ import SkillTag from "@/components/SkillTag";
 import MatchScoreBadge from "@/components/MatchScoreBadge";
 import ApplicantMatchStats from "./ApplicantMatchStats";
 import ApplicantStatusSelect from "./ApplicantStatusSelect";
-import { applicationService, type RecruiterApplicantItem } from "@/services/applicationService";
+import {
+  applicationService,
+  type RecruiterApplicantItem,
+} from "@/services/applicationService";
 import { toast } from "@/components/ui/use-toast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -71,7 +74,8 @@ const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
     if (!w) {
       toast({
         title: "Could not open resume",
-        description: "Popup was blocked by the browser. Please allow popups and try again.",
+        description:
+          "Popup was blocked by the browser. Please allow popups and try again.",
       });
     }
   };
@@ -87,7 +91,9 @@ const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
           </Avatar>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h4 className="font-display font-semibold text-foreground">{applicant.name}</h4>
+              <h4 className="font-display font-semibold text-foreground">
+                {applicant.name}
+              </h4>
               <Badge
                 variant="outline"
                 className={cn(
@@ -110,7 +116,9 @@ const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
               <span>Applied for: {applicant.appliedFor}</span>
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Match</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                Match
+              </span>
               <MatchScoreBadge score={applicant.matchScore} />
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -125,16 +133,24 @@ const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
             </div>
             <div className="mt-4 max-w-md">
               <ApplicantMatchStats
+                matchScore={applicant.matchScore}
+                semanticMatchScore={applicant.semanticMatchScore}
                 skillMatch={applicant.skillMatch}
-                experienceMatch={applicant.experienceMatch}
-                educationMatch={applicant.educationMatch}
+                matchedSkills={applicant.matchedSkills}
+                missingSkills={applicant.missingSkills}
+                matchExplanation={applicant.matchExplanation}
+                matchSource={applicant.matchSource}
               />
             </div>
           </div>
         </div>
 
         <div className="flex shrink-0 flex-col gap-2 border-t border-border pt-4 sm:flex-row lg:w-52 lg:border-0 lg:pt-0">
-          <ApplicantStatusSelect value={status} onChange={onStatusChange} disabled={isSaving} />
+          <ApplicantStatusSelect
+            value={status}
+            onChange={onStatusChange}
+            disabled={isSaving}
+          />
           <Button size="sm" variant="outline" onClick={onViewResume}>
             View resume
           </Button>

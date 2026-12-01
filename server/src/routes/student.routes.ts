@@ -3,6 +3,7 @@ import { authenticate, authorize } from "../middleware/auth.middleware.js";
 import { resumeUpload } from "../config/upload.config.js";
 import {
   getDashboard,
+  getSkillGap,
   listJobs,
   listRecommended,
   getJob,
@@ -40,6 +41,7 @@ router.post("/catalog/courses/:courseId/enroll", enrollCatalogCourse);
 router.delete("/catalog/courses/:courseId/enroll", unenrollCatalogCourse);
 
 router.get("/dashboard", getDashboard);
+router.get("/skill-gap", getSkillGap);
 
 router.get("/jobs/recommended", listRecommended);
 router.get("/jobs", listJobs);

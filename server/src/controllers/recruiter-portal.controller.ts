@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { recruiterDashboardService } from "../services/recruiter-dashboard.service.js";
+import { recruiterMarketInsightsService } from "../services/recruiter-market-insights.service.js";
 import {
   recruiterJobService,
   type RecruiterJobUpdateInput,
@@ -62,6 +63,21 @@ export const getDashboard = async (
   } catch (error) {
     console.error(error);
     sendError(res, 500, "Failed to load dashboard");
+  }
+};
+
+export const getMarketInsights = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const data = await recruiterMarketInsightsService.getMarketInsights(
+      req.user!.userId,
+    );
+    sendSuccess(res, 200, "OK", data);
+  } catch (error) {
+    console.error(error);
+    sendError(res, 500, "Failed to load market insights");
   }
 };
 

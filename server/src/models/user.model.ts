@@ -61,6 +61,24 @@ export interface IUser {
   };
   resumeUrl: string | null;
   parsedResume: IParsedResume | null;
+  skillGapCache?: {
+    gapScore: number;
+    matchedSkills: string[];
+    missingSkills: Array<{
+      skill: string;
+      severity: "critical" | "important" | "optional";
+      marketDemandScore: number;
+    }>;
+    recommendedCourses: Array<{
+      courseId: string;
+      title: string;
+      level: string;
+      matchedSkills: string[];
+      url: string;
+    }>;
+    source: "ai" | "fallback";
+    cachedAt: Date;
+  } | null;
   profileViews: number;
   roadmapTasks: Array<{
     id: string;
@@ -210,6 +228,10 @@ const userSchema = new Schema<IUser>(
       default: null,
     },
     parsedResume: {
+      type: Schema.Types.Mixed,
+      default: null,
+    },
+    skillGapCache: {
       type: Schema.Types.Mixed,
       default: null,
     },

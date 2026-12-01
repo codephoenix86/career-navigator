@@ -1,30 +1,45 @@
+import { SemanticMatchBadge } from "./SemanticMatchBadge";
+
 interface ApplicantMatchStatsProps {
-  skillMatch: number;
-  experienceMatch: number;
-  educationMatch: number;
+  matchScore: number;
+  semanticMatchScore?: number;
+  skillMatch?: number;
+  matchedSkills?: string[];
+  missingSkills?: string[];
+  matchExplanation?: string | null;
+  matchSource?: "ai" | "fallback" | null;
 }
 
-const ApplicantMatchStats = ({
+export function ApplicantMatchStats({
+  matchScore,
+  semanticMatchScore,
   skillMatch,
-  experienceMatch,
-  educationMatch,
-}: ApplicantMatchStatsProps) => {
-  const stats = [
-    { label: "Skill Match", value: skillMatch },
-    { label: "Experience", value: experienceMatch },
-    { label: "Education", value: educationMatch },
-  ];
+  matchedSkills = [],
+  missingSkills = [],
+  matchExplanation,
+  matchSource,
+}: ApplicantMatchStatsProps) {
+  const effectiveSemantic = semanticMatchScore ?? matchScore;
 
   return (
-    <div className="grid grid-cols-3 gap-3 text-xs">
-      {stats.map((stat) => (
-        <div key={stat.label} className="bg-muted rounded p-2 text-center">
-          <p className="text-muted-foreground">{stat.label}</p>
-          <p className="font-bold text-foreground">{stat.value}%</p>
-        </div>
-      ))}
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <SemanticMatchBadge
+          semanticMatchScore={effectiveSemantic}
+          matchExplanation={matchExplanation}
+          matchedSkills={matchedSkills}
+          missingSkills={missingSkills}
+          matchSource={matchSource}
+        />
+        {typeof skillMatch === "number" && (
+          <span className="text-xs text-muted-foreground">
+            Exact Skill Overlap:{" "}
+            <strong className="text-foreground">{skillMatch}%</strong>
+          </span>
+        )}
+      </div>
     </div>
   );
-};
+}
 
 export default ApplicantMatchStats;

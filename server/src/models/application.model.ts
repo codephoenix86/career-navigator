@@ -17,6 +17,15 @@ export interface IApplication {
   matchScore: number;
   createdAt: Date;
   updatedAt: Date;
+
+  semanticMatchScore?: number | null;
+  semanticSimilarity?: number | null;
+  skillOverlapScore?: number | null;
+  matchedSkills?: string[];
+  missingSkills?: string[];
+  matchExplanation?: string | null;
+  matchSource?: "ai" | "fallback" | null;
+  matchCachedAt?: Date | null;
 }
 
 const applicationSchema = new Schema<IApplication>(
@@ -44,6 +53,18 @@ const applicationSchema = new Schema<IApplication>(
       min: 0,
       max: 100,
     },
+    semanticMatchScore: { type: Number, default: null },
+    semanticSimilarity: { type: Number, default: null },
+    skillOverlapScore: { type: Number, default: null },
+    matchedSkills: { type: [String], default: [] },
+    missingSkills: { type: [String], default: [] },
+    matchExplanation: { type: String, default: null },
+    matchSource: {
+      type: String,
+      enum: ["ai", "fallback", null],
+      default: null,
+    },
+    matchCachedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
@@ -51,4 +72,7 @@ const applicationSchema = new Schema<IApplication>(
 applicationSchema.index({ studentId: 1, jobId: 1 }, { unique: true });
 applicationSchema.index({ jobId: 1, status: 1 });
 
-export const Application = model<IApplication>("Application", applicationSchema);
+export const Application = model<IApplication>(
+  "Application",
+  applicationSchema,
+);

@@ -92,22 +92,28 @@ class MarketSkillsResponse(BaseModel):
 
 # --- 3. Semantic Candidate-Job Matching ---
 class CandidateMatchRequest(BaseModel):
-    student_id: str
-    student_skills: list[str] = Field(default_factory=list)
-    student_summary: str = ""
-    job_id: str
-    job_title: str
-    job_description: str
+    job_id: str | None = Field(
+        default=None,
+        description=(
+            "Optional MongoDB job ID to look up in ChromaDB before inline fallback."
+        ),
+    )
+    job_title: str = Field(default="")
+    job_description: str = Field(default="")
     required_skills: list[str] = Field(default_factory=list)
+    candidate_skills: list[str] = Field(default_factory=list)
+    candidate_projects: list[str] = Field(default_factory=list)
+    experience_summary: str = Field(default="")
+    education_summary: str = Field(default="")
 
 
 class CandidateMatchResponse(BaseModel):
     overall_score: int = Field(..., ge=0, le=100)
-    semantic_score: int = Field(..., ge=0, le=100)
-    exact_score: int = Field(..., ge=0, le=100)
+    semantic_similarity: float = Field(..., ge=0.0, le=1.0)
+    skill_overlap_score: float = Field(..., ge=0.0, le=1.0)
     matched_skills: list[str] = Field(default_factory=list)
     missing_skills: list[str] = Field(default_factory=list)
-    explanation: str
+    rationale: str
 
 
 # --- 4. Personalized Course Recommendations ---
@@ -201,3 +207,18 @@ class InterviewEvaluateResponse(BaseModel):
     strong_points: list[str] = Field(default_factory=list)
     improvement_areas: list[str] = Field(default_factory=list)
     suggested_answer_outline: str
+
+
+class JobIndexRequest(BaseModel):
+    job_id: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=1)
+    description: str = Field(default="")
+    required_skills: list[str] = Field(default_factory=list)
+    company: str = Field(default="")
+    domain: str = Field(default="")
+
+
+class JobIndexResponse(BaseModel):
+    job_id: str
+    indexed: bool
+    collection: str = "job_descriptions"

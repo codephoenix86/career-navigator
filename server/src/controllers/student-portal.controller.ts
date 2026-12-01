@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { studentInternshipService } from "../services/student-internship.service.js";
 import { studentApplicationService } from "../services/student-application.service.js";
 import { studentDashboardService } from "../services/student-dashboard.service.js";
+import { studentSkillGapService } from "../services/student-skill-gap.service.js";
 import { studentProfileService } from "../services/student-profile.service.js";
 import { studentContentService } from "../services/student-content.service.js";
 import { notificationService } from "../services/notification.service.js";
@@ -55,6 +56,25 @@ export const getDashboard = async (
   } catch (error) {
     console.error(error);
     sendError(res, 500, "Failed to load dashboard");
+  }
+};
+
+export const getSkillGap = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const userId = req.user!.userId;
+    const forceRefresh = req.query["refresh"] === "true";
+    const data = await studentSkillGapService.getSkillGap(userId, forceRefresh);
+    sendSuccess(res, 200, "OK", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to analyze skill gap");
   }
 };
 

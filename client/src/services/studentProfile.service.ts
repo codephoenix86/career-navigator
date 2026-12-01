@@ -146,6 +146,13 @@ export const studentProfileService = {
     return data.data;
   },
 
+  getSkillGap: async (refresh = false): Promise<StudentSkillGapData> => {
+    const { data } = await api.get<ApiEnvelope<StudentSkillGapData>>(
+      refresh ? "/student/skill-gap?refresh=true" : "/student/skill-gap",
+    );
+    return data.data;
+  },
+
   getApplications: async (): Promise<StudentApplication[]> => {
     const { data } = await api.get<ApiEnvelope<StudentApplicationsResponse>>(
       "/student/applications",
@@ -153,6 +160,29 @@ export const studentProfileService = {
     return data.data.applications;
   },
 };
+
+export interface StudentSkillGapMissingItem {
+  skill: string;
+  severity: "critical" | "important" | "optional";
+  marketDemandScore: number;
+}
+
+export interface StudentSkillGapCourseLink {
+  courseId: string;
+  title: string;
+  level: string;
+  matchedSkills: string[];
+  url: string;
+}
+
+export interface StudentSkillGapData {
+  gapScore: number;
+  matchedSkills: string[];
+  missingSkills: StudentSkillGapMissingItem[];
+  recommendedCourses: StudentSkillGapCourseLink[];
+  source: "ai" | "fallback";
+  cachedAt: string;
+}
 
 export interface SyncResumePayload {
   existingSkills: string[];

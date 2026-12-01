@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authenticate, authorize } from "../middleware/auth.middleware.js";
 import {
   getDashboard,
+  getMarketInsights,
   listJobs,
   getJob,
   postJob,
@@ -21,6 +22,7 @@ const router = Router();
 router.use(authenticate, authorize("recruiter"));
 
 router.get("/dashboard", getDashboard);
+router.get("/market-insights", getMarketInsights);
 
 router.get("/jobs", listJobs);
 router.get("/jobs/:jobId", getJob);

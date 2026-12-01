@@ -32,6 +32,24 @@ export type RecruiterJob = {
   isActive: boolean;
 };
 
+export type MarketSkillInsight = {
+  skill: string;
+  demandScore: number;
+  jobCount: number;
+  trend: "up" | "stable" | "down";
+  inRecruiterJobs: boolean;
+  recruiterJobCount: number;
+};
+
+export type RecruiterMarketInsightsResponse = {
+  topSkills: MarketSkillInsight[];
+  recruiterSkills: string[];
+  alignmentScore: number;
+  totalActiveJobsAnalyzed: number;
+  recruiterActiveJobsCount: number;
+  source: "ai" | "fallback";
+};
+
 export type CreateRecruiterJobPayload = {
   title: string;
   company: string;
@@ -50,6 +68,13 @@ export const recruiterPortalService = {
   getDashboard: async (): Promise<RecruiterDashboardResponse> => {
     const { data } = await api.get<ApiEnvelope<RecruiterDashboardResponse>>(
       "/recruiter/dashboard",
+    );
+    return data.data;
+  },
+
+  getMarketInsights: async (): Promise<RecruiterMarketInsightsResponse> => {
+    const { data } = await api.get<ApiEnvelope<RecruiterMarketInsightsResponse>>(
+      "/recruiter/market-insights",
     );
     return data.data;
   },

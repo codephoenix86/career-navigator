@@ -35,6 +35,7 @@ import {
   enrollCatalogCourse,
   unenrollCatalogCourse,
   listMyEnrollments,
+  setModuleCompletion,
 } from "../controllers/student-course.controller.js";
 
 const router = Router();
@@ -46,6 +47,8 @@ router.get("/catalog/courses", listCatalogCourses);
 router.get("/catalog/courses/:courseId", getCatalogCourse);
 router.post("/catalog/courses/:courseId/enroll", enrollCatalogCourse);
 router.delete("/catalog/courses/:courseId/enroll", unenrollCatalogCourse);
+router.post("/catalog/courses/:courseId/modules/:moduleId/complete", setModuleCompletion);
+router.delete("/catalog/courses/:courseId/modules/:moduleId/complete", setModuleCompletion);
 
 router.get("/dashboard", getDashboard);
 router.get("/skill-gap", getSkillGap);

@@ -14,6 +14,7 @@ import { Connection } from "../models/connection.model.js";
 import { SavedJob } from "../models/saved-job.model.js";
 import { AssessmentResult } from "../models/assessment-result.model.js";
 import { ProfileView } from "../models/profile-view.model.js";
+import { COURSE_LESSONS } from "./course-content.js";
 import { computeMatchScore } from "../utils/match-score.utils.js";
 import { computeStudentProfileCompletion } from "../utils/profile-completion.utils.js";
 
@@ -704,24 +705,12 @@ async function seed() {
         ? randInt(10, 40)
         : 0;
 
-    const modules = Array.from({ length: randInt(3, 8) }, (_, mi) => ({
-      title: `Module ${mi + 1}: ${pick([
-        "Introduction",
-        "Fundamentals",
-        "Advanced Concepts",
-        "Hands-on Practice",
-        "Project",
-        "Assessment",
-        "Deep Dive",
-        "Best Practices",
-      ])}`,
-      description:
-        "Comprehensive module covering key concepts with practical examples.",
-      contentUrl: null,
-      contentType: pick(["video", "pdf", "notes"] as const),
-      duration: `${randInt(20, 90)} min`,
+    // Real lesson plans: official documentation lessons plus a project brief.
+    const lessons = COURSE_LESSONS[COURSE_TITLES[i % COURSE_TITLES.length]!] ?? [];
+    const modules = lessons.map((lesson, mi) => ({
+      ...lesson,
       order: mi,
-      isFree: mi === 0,
+      isFree: mi === 0, // first lesson is a free preview
     }));
 
     // Use .create() one at a time so pre("save") runs and generates slug

@@ -1,250 +1,354 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AxiosError } from "axios";
+import { ArrowLeft, Briefcase, CheckCircle2, Circle, Lock, PartyPopper, PlayCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import SkillTag from "@/components/SkillTag";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
-  studentCoursesService,
-  type PlatformCourseDetail,
-} from "@/services/studentCourses.service";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import CourseModuleViewer, { MODULE_TYPE_META } from "@/components/student/CourseModuleViewer";
+import { studentCoursesService, type PlatformCourseModule } from "@/services/studentCourses.service";
 import { combinedInternshipsService } from "@/services/combinedInternships.service";
 import { useToast } from "@/hooks/use-toast";
 import { countJobsMatchingCourseSkills } from "@/lib/skill-overlap";
-import { ArrowLeft, Briefcase, Route } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { APP_DISPLAY_NAME } from "@/constants/brand";
+import { cn } from "@/lib/utils";
+
+type CourseData = Awaited<ReturnType<typeof studentCoursesService.getCourse>>;
 
 const CourseDetail = () => {
-  const { courseId } = useParams<{ courseId: string }>();
+  const { courseId = "" } = useParams<{ courseId: string }>();
   const { toast } = useToast();
-  const [course, setCourse] = useState<PlatformCourseDetail | null>(null);
-  const [enrolled, setEnrolled] = useState(false);
-  const [enrollment, setEnrollment] = useState<{
-    id: string;
-    progress: number;
-    status: string;
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [openRolesCount, setOpenRolesCount] = useState<number | null>(null);
+  const queryClient = useQueryClient();
+  const key = ["student", "course", courseId] as const;
 
+  const { data, isLoading, isError } = useQuery({
+    queryKey: key,
+    queryFn: () => studentCoursesService.getCourse(courseId),
+    enabled: Boolean(courseId),
+  });
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const modules = useMemo(
+    () => [...(data?.course.modules ?? [])].sort((a, b) => a.order - b.order),
+    [data?.course.modules],
+  );
+  const enrolled = Boolean(data?.enrolled);
+  const enrollment = data?.enrollment ?? null;
+
+  // Open on the first unfinished lesson (or the first lesson).
   useEffect(() => {
-    if (!courseId) return;
-    const load = async (): Promise<void> => {
-      setLoading(true);
-      try {
-        const res = await studentCoursesService.getCourse(courseId);
-        setCourse(res.course);
-        setEnrolled(res.enrolled);
-        setEnrollment(res.enrollment);
-      } catch (e) {
-        console.error(e);
-        toast({
-          title: "Course not found",
-          variant: "destructive",
+    if (selectedId || modules.length === 0) return;
+    const next = modules.find((m) => !m.completed && !m.locked) ?? modules[0];
+    setSelectedId(next?.id ?? null);
+  }, [modules, selectedId]);
+
+  const selectedIndex = Math.max(0, modules.findIndex((m) => m.id === selectedId));
+  const selected = modules[selectedIndex];
+
+  const openRoles = useQuery({
+    queryKey: ["internships", "combined", ""],
+    queryFn: () => combinedInternshipsService.list({ limit: 160 }),
+    enabled: Boolean(data?.course.skills.length),
+    staleTime: 2 * 60_000,
+    select: (res) => countJobsMatchingCourseSkills(data?.course.skills ?? [], res.items),
+  });
+
+  const toggle = useMutation({
+    mutationFn: (m: PlatformCourseModule) =>
+      studentCoursesService.setModuleCompletion(courseId, m.id!, !m.completed),
+    onMutate: async (m) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<CourseData>(key);
+      if (previous?.enrollment) {
+        const done = previous.course.modules.filter((x) => (x.id === m.id ? !m.completed : x.completed)).length;
+        const total = previous.course.modules.length;
+        queryClient.setQueryData<CourseData>(key, {
+          ...previous,
+          course: {
+            ...previous.course,
+            modules: previous.course.modules.map((x) => (x.id === m.id ? { ...x, completed: !m.completed } : x)),
+          },
+          enrollment: {
+            ...previous.enrollment,
+            completedModules: done,
+            progress: total ? Math.round((done / total) * 100) : 0,
+          },
         });
-        setCourse(null);
-      } finally {
-        setLoading(false);
       }
-    };
-    void load();
-  }, [courseId, toast]);
-
-  useEffect(() => {
-    if (!course?.skills?.length) {
-      setOpenRolesCount(null);
-      return;
-    }
-    let cancelled = false;
-    const run = async (): Promise<void> => {
-      try {
-        const { items } = await combinedInternshipsService.list({ limit: 200 });
-        if (cancelled) return;
-        setOpenRolesCount(countJobsMatchingCourseSkills(course.skills, items));
-      } catch {
-        if (!cancelled) setOpenRolesCount(null);
+      return { previous };
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData<CourseData>(key, (old) =>
+        old?.enrollment
+          ? {
+              ...old,
+              enrollment: {
+                ...old.enrollment,
+                progress: result.progress,
+                completedModules: result.completedModules,
+                totalModules: result.totalModules,
+                status: result.status,
+              },
+            }
+          : old,
+      );
+      if (result.status === "completed" && result.completed) {
+        toast({ title: "Course completed 🎉", description: "You finished every lesson." });
       }
-    };
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [course?.id, course?.skills]);
+      void queryClient.invalidateQueries({ queryKey: ["student", "enrollments"] });
+    },
+    onError: (error, _m, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+      const message = (error as AxiosError<{ message?: string }>).response?.data?.message;
+      toast({ title: "Couldn't update progress", description: message ?? "Please try again.", variant: "destructive" });
+    },
+  });
 
-  const handleEnroll = async (): Promise<void> => {
-    if (!courseId) return;
-    setActionLoading(true);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+
+  const enroll = async () => {
+    setBusy(true);
     try {
       await studentCoursesService.enroll(courseId);
-      setEnrolled(true);
-      const res = await studentCoursesService.getCourse(courseId);
-      setEnrollment(res.enrollment);
-      toast({ title: "You are enrolled in this course." });
-    } catch (e: unknown) {
-      console.error(e);
-      toast({
-        title: "Could not enroll",
-        description: "You may already be enrolled.",
-        variant: "destructive",
-      });
+      await refresh();
+      void queryClient.invalidateQueries({ queryKey: ["student", "enrollments"] });
+      toast({ title: "You're enrolled", description: "Every lesson is now unlocked." });
+    } catch (error) {
+      const message = (error as AxiosError<{ message?: string }>).response?.data?.message;
+      toast({ title: "Could not enroll", description: message ?? "Please try again.", variant: "destructive" });
     } finally {
-      setActionLoading(false);
+      setBusy(false);
     }
   };
 
-  const handleLeave = async (): Promise<void> => {
-    if (!courseId) return;
-    setActionLoading(true);
+  const leave = async () => {
+    setBusy(true);
     try {
       await studentCoursesService.unenroll(courseId);
-      setEnrolled(false);
-      setEnrollment(null);
+      setConfirmLeave(false);
+      await refresh();
+      void queryClient.invalidateQueries({ queryKey: ["student", "enrollments"] });
       toast({ title: "You left this course." });
-    } catch (e) {
-      console.error(e);
-      toast({
-        title: "Could not update enrollment",
-        variant: "destructive",
-      });
+    } catch (error) {
+      const message = (error as AxiosError<{ message?: string }>).response?.data?.message;
+      toast({ title: "Could not leave course", description: message, variant: "destructive" });
     } finally {
-      setActionLoading(false);
+      setBusy(false);
     }
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
-      <div className="max-w-3xl space-y-6">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-10 w-3/4 max-w-xl" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-2/3" />
-        <Skeleton className="h-32 w-full rounded-xl" />
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="h-10 w-2/3 max-w-xl" />
+        <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+          <Skeleton className="h-96 rounded-xl" />
+          <Skeleton className="h-96 rounded-xl" />
+        </div>
       </div>
     );
   }
 
-  if (!course) {
+  if (isError || !data) {
     return (
-      <p className="text-sm text-muted-foreground">
-        This course is unavailable.
-      </p>
+      <div className="glass-card mx-auto max-w-md rounded-xl p-8 text-center">
+        <p className="font-medium text-foreground">This course is unavailable</p>
+        <Button asChild variant="outline" className="mt-4">
+          <Link to="/student/courses">Back to catalog</Link>
+        </Button>
+      </div>
     );
   }
 
+  const { course } = data;
   const priceLabel =
-    course.pricing.amount === 0
-      ? "Free"
-      : `${course.pricing.currency} ${course.pricing.discountedAmount}`;
+    course.pricing.amount === 0 ? "Free" : `${course.pricing.currency} ${course.pricing.discountedAmount}`;
+  const isComplete = enrollment?.status === "completed";
 
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="space-y-6">
       <Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
         <Link to="/student/courses">
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="mr-1 h-4 w-4" />
           Back to catalog
         </Link>
       </Button>
 
-      <div className="space-y-3">
-        <div className="flex flex-wrap gap-2">
-          <Badge variant="secondary">{course.level}</Badge>
-          <Badge variant="outline">{course.category}</Badge>
-          <Badge variant="outline" className="font-normal">
-            {course.duration}
-          </Badge>
-        </div>
-        <h2 className="font-display text-3xl font-semibold tracking-tight text-foreground">
-          {course.title}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Instructor <span className="font-medium text-foreground">{course.mentorName}</span>
-        </p>
-        <p className="text-lg font-semibold text-foreground">{priceLabel}</p>
-      </div>
-
-      <Card className="border-primary/20 bg-gradient-to-br from-primary/[0.07] to-transparent shadow-card">
-        <CardContent className="space-y-3 p-5">
-          <div className="flex items-center gap-2 font-display font-semibold text-foreground">
-            <Route className="h-5 w-5 stroke-[1.55] text-primary" />
-            Career impact
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Skills taught in this course appear in live internship listings on{" "}
-            {APP_DISPLAY_NAME}.
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {course.skills.map((s) => (
-              <SkillTag key={s} skill={s} />
-            ))}
-          </div>
-          {openRolesCount != null ? (
-            <p className="flex flex-wrap items-center gap-2 text-sm text-foreground">
-              <Briefcase className="h-4 w-4 text-primary shrink-0" />
-              <span>
-                <span className="font-semibold">{openRolesCount}</span> open listings mention at least one
-                of these skills (from the current job feed).
+      {/* Header */}
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 max-w-3xl space-y-2">
+          <div className="flex flex-wrap gap-2 text-xs">
+            {[course.category, course.level, course.duration].filter(Boolean).map((t) => (
+              <span key={t} className="rounded-full bg-muted px-2.5 py-0.5 font-medium text-muted-foreground">
+                {t}
               </span>
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">Exploring how this course maps to open roles…</p>
-          )}
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/internships">Browse internships</Link>
-          </Button>
-        </CardContent>
-      </Card>
-
-      <div className="flex flex-wrap items-center gap-3">
-        {!enrolled && (
-          <Button onClick={() => void handleEnroll()} disabled={actionLoading}>
-            {actionLoading ? "Please wait..." : "Enroll"}
-          </Button>
-        )}
-        {enrolled && enrollment?.status === "active" && (
-          <Button
-            variant="outline"
-            onClick={() => void handleLeave()}
-            disabled={actionLoading}
-          >
-            Leave course
-          </Button>
-        )}
-      </div>
-
-      {enrolled && enrollment ? (
-        <div className="space-y-2 rounded-xl border border-border bg-card p-4 shadow-sm">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">Your progress</span>
-            <span className="font-semibold text-foreground">{enrollment.progress}%</span>
-          </div>
-          <Progress value={enrollment.progress} className="h-2" />
-          <p className="text-xs text-muted-foreground capitalize">Status: {enrollment.status}</p>
-        </div>
-      ) : null}
-
-      <div className="prose prose-sm dark:prose-invert max-w-none">
-        <p className="whitespace-pre-wrap text-foreground">{course.description}</p>
-      </div>
-
-      <div>
-        <h3 className="font-display mb-3 font-semibold text-foreground">Modules</h3>
-        <ul className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-          {course.modules
-            .slice()
-            .sort((a, b) => a.order - b.order)
-            .map((m) => (
-              <li key={m.id ?? `${m.order}-${m.title}`}>
-                {m.title}
-                {m.isFree && (
-                  <span className="ml-2 text-xs font-medium text-primary">Preview</span>
-                )}
-              </li>
             ))}
-        </ul>
+          </div>
+          <h2 className="font-display text-3xl font-semibold tracking-tight text-foreground">{course.title}</h2>
+          <p className="text-sm text-muted-foreground">
+            By <span className="font-medium text-foreground">{course.mentorName}</span> · {modules.length} lessons ·{" "}
+            {priceLabel}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {!enrolled ? (
+            <Button size="lg" onClick={() => void enroll()} disabled={busy}>
+              {busy ? "Enrolling…" : "Enroll"}
+            </Button>
+          ) : enrollment?.status === "active" ? (
+            <Button variant="outline" onClick={() => setConfirmLeave(true)} disabled={busy}>
+              Leave course
+            </Button>
+          ) : null}
+        </div>
+      </header>
+
+      {/* Progress */}
+      {enrolled && enrollment && (
+        <section
+          className={cn(
+            "rounded-xl border p-4",
+            isComplete ? "border-accent/30 bg-accent/[0.06]" : "border-border bg-card",
+          )}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="inline-flex items-center gap-2 font-medium text-foreground">
+              {isComplete && <PartyPopper className="h-4 w-4 text-accent" />}
+              {isComplete
+                ? "Course completed"
+                : `${enrollment.completedModules} of ${enrollment.totalModules} lessons completed`}
+            </span>
+            <span className="font-semibold tabular-nums text-foreground">{enrollment.progress}%</span>
+          </div>
+          <Progress value={enrollment.progress} className="mt-2 h-2" />
+        </section>
+      )}
+
+      {/* Player */}
+      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+        <aside className="glass-card h-fit overflow-hidden rounded-xl lg:sticky lg:top-4">
+          <p className="border-b border-border px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Lessons
+          </p>
+          <ol className="max-h-[60vh] divide-y divide-border overflow-y-auto">
+            {modules.map((m, i) => {
+              const Icon = MODULE_TYPE_META[m.contentType]?.icon ?? PlayCircle;
+              const active = m.id === selected?.id;
+              return (
+                <li key={m.id ?? i}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(m.id ?? null)}
+                    aria-current={active}
+                    className={cn(
+                      "flex w-full items-start gap-3 px-4 py-3 text-left transition-colors",
+                      active ? "bg-primary/[0.07]" : "hover:bg-muted/50",
+                    )}
+                  >
+                    {m.locked ? (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-label="Locked" />
+                    ) : m.completed ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-label="Completed" />
+                    ) : (
+                      <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60" aria-label="Not completed" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block text-sm", active ? "font-medium text-foreground" : "text-foreground")}>
+                        {i + 1}. {m.title}
+                      </span>
+                      <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                        <Icon className="h-3 w-3" />
+                        {m.duration}
+                        {m.isFree && !enrolled && <span className="font-medium text-primary">Free preview</span>}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </aside>
+
+        <div className="min-w-0 space-y-6">
+          {selected ? (
+            <CourseModuleViewer
+              module={selected}
+              index={selectedIndex}
+              total={modules.length}
+              enrolled={enrolled}
+              isUpdating={toggle.isPending}
+              onToggleComplete={() => toggle.mutate(selected)}
+              onNext={
+                selectedIndex < modules.length - 1
+                  ? () => setSelectedId(modules[selectedIndex + 1]?.id ?? null)
+                  : null
+              }
+              onEnroll={() => void enroll()}
+            />
+          ) : (
+            <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+              This course has no lessons yet.
+            </p>
+          )}
+
+          <section className="space-y-3">
+            <h3 className="font-display font-semibold text-foreground">About this course</h3>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{course.description}</p>
+            {course.skills.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {course.skills.map((s) => (
+                  <span key={s} className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                    {s}
+                  </span>
+                ))}
+              </div>
+            )}
+            {openRoles.data != null && (
+              <p className="flex items-center gap-2 text-sm text-foreground">
+                <Briefcase className="h-4 w-4 shrink-0 text-primary" />
+                <span>
+                  <span className="font-semibold">{openRoles.data}</span> open internships ask for at least one of
+                  these skills.{" "}
+                  <Link to="/student/search" className="font-medium text-primary hover:underline">
+                    Browse them
+                  </Link>
+                </span>
+              </p>
+            )}
+          </section>
+        </div>
       </div>
+
+      <AlertDialog open={confirmLeave} onOpenChange={(o) => !busy && setConfirmLeave(o)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave this course?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Lessons will lock again. If you re-enroll later, your completed lessons are kept.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Stay enrolled</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void leave()} disabled={busy}>
+              Leave course
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

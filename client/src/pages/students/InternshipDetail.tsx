@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import SkillTag from "@/components/SkillTag";
 import MatchScoreBadge from "@/components/MatchScoreBadge";
 import InternshipCard from "@/components/InternshipCard";
+import SaveJobButton from "@/components/SaveJobButton";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -392,22 +393,25 @@ const InternshipDetail = () => {
             </Card>
           )}
 
-          {internship.applyUrl ? (
-            <a href={internship.applyUrl} target="_blank" rel="noreferrer">
-              <Button size="lg" className="gradient-primary text-primary-foreground border-0">
-                Apply Now
+          <div className="flex items-center gap-3">
+            {internship.applyUrl ? (
+              <a href={internship.applyUrl} target="_blank" rel="noreferrer">
+                <Button size="lg" className="gradient-primary text-primary-foreground border-0">
+                  Apply Now
+                </Button>
+              </a>
+            ) : (
+              <Button
+                size="lg"
+                className="gradient-primary text-primary-foreground border-0"
+                disabled={isApplying || hasApplied}
+                onClick={() => void applyOnPlatform()}
+              >
+                {hasApplied ? "Applied" : isApplying ? "Applying..." : "Apply Now"}
               </Button>
-            </a>
-          ) : (
-            <Button
-              size="lg"
-              className="gradient-primary text-primary-foreground border-0"
-              disabled={isApplying || hasApplied}
-              onClick={() => void applyOnPlatform()}
-            >
-              {hasApplied ? "Applied" : isApplying ? "Applying..." : "Apply Now"}
-            </Button>
-          )}
+            )}
+            <SaveJobButton job={internship} className="h-11 w-11" />
+          </div>
         </div>
 
         {similar.length > 0 && (

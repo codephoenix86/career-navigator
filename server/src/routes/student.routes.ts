@@ -9,6 +9,9 @@ import {
   getJob,
   getMatchScore,
   applyToJob,
+  listSavedJobs,
+  saveJob,
+  unsaveJob,
   listApplications,
   getStudentProfile,
   patchStudentProfile,
@@ -44,6 +47,9 @@ router.get("/dashboard", getDashboard);
 router.get("/skill-gap", getSkillGap);
 
 router.get("/jobs/recommended", listRecommended);
+router.get("/jobs/saved", listSavedJobs);
+router.post("/jobs/:jobId/save", saveJob);
+router.delete("/jobs/:jobId/save", unsaveJob);
 router.get("/jobs", listJobs);
 router.get("/jobs/:jobId/match-score", getMatchScore);
 router.get("/jobs/:jobId", getJob);

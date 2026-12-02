@@ -20,6 +20,7 @@ const PATH_LABELS: Record<string, string> = {
   "/student": "Dashboard",
   "/student/search": "Search internships",
   "/student/recommended": "Recommended",
+  "/student/saved": "Saved internships",
   "/student/sessions": "Live sessions",
   "/student/resume": "Resume",
   "/student/skills": "Skill evaluation",

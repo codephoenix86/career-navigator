@@ -5,6 +5,7 @@ import { studentDashboardService } from "../services/student-dashboard.service.j
 import { studentSkillGapService } from "../services/student-skill-gap.service.js";
 import { studentProfileService } from "../services/student-profile.service.js";
 import { studentContentService } from "../services/student-content.service.js";
+import { studentSavedJobService } from "../services/student-saved-job.service.js";
 import { notificationService } from "../services/notification.service.js";
 import { User } from "../models/user.model.js";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
@@ -13,6 +14,7 @@ import {
   jobListQuerySchema,
   updateStudentProfileSchema,
   parseResumeBodySchema,
+  saveJobBodySchema,
 } from "../validators/student.validator.js";
 import { formatRelativeTime } from "../utils/time.utils.js";
 
@@ -190,6 +192,63 @@ export const applyToJob = async (
     }
     console.error(error);
     sendError(res, 500, "Failed to apply");
+  }
+};
+
+export const listSavedJobs = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const data = await studentSavedJobService.list(req.user!.userId);
+    sendSuccess(res, 200, "OK", data);
+  } catch (error) {
+    console.error(error);
+    sendError(res, 500, "Failed to load saved internships");
+  }
+};
+
+export const saveJob = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const jobId = routeParam(req.params["jobId"]);
+    if (!jobId) {
+      sendError(res, 400, "Job ID required");
+      return;
+    }
+    const parsed = saveJobBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid listing details", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const data = await studentSavedJobService.save(
+      req.user!.userId,
+      jobId,
+      parsed.data.snapshot,
+    );
+    sendSuccess(res, 201, "Internship saved", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to save internship");
+  }
+};
+
+export const unsaveJob = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const jobId = routeParam(req.params["jobId"]);
+    if (!jobId) {
+      sendError(res, 400, "Job ID required");
+      return;
+    }
+    await studentSavedJobService.unsave(req.user!.userId, jobId);
+    sendSuccess(res, 200, "Internship removed from saved", { jobKey: jobId });
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to remove saved internship");
   }
 };
 

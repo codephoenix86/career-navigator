@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { UserPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import AuthLogo from "@/components/auth/AuthLogo";
 import AuthBrandPanel from "@/components/auth/AuthBrandPanel";
 import AuthAlternatives from "@/components/auth/AuthAlternatives";
@@ -30,12 +32,22 @@ const Login = () => {
             <>
               <LoginForm />
               <AuthAlternatives />
-              <p className="text-center text-sm text-muted-foreground mt-6">
-                Don't have an account?{" "}
-                <Link to="/register" className="text-primary font-medium hover:underline">
-                  Sign up
-                </Link>
-              </p>
+
+              {/* Clear path for first-time visitors */}
+              <div className="mt-8">
+                <div className="relative mb-4 text-center">
+                  <span className="absolute inset-x-0 top-1/2 h-px bg-border" aria-hidden />
+                  <span className="relative bg-background px-3 text-sm text-muted-foreground">
+                    New to Career Navigator?
+                  </span>
+                </div>
+                <Button asChild variant="outline" className="w-full">
+                  <Link to="/register">
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    Create your account
+                  </Link>
+                </Button>
+              </div>
             </>
           )}
         </div>

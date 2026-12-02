@@ -15,6 +15,7 @@ import {
   Presentation,
   ContactRound,
   Wrench,
+  Bell,
 } from "lucide-react";
 import type { AppShellNavSection } from "@/types/shell.types";
 import { appIconNav } from "@/lib/app-icon-class";
@@ -125,6 +126,11 @@ export const STUDENT_SIDEBAR_SECTIONS: AppShellNavSection[] = [
         to: "/student/profile",
         label: "Profile",
         icon: <ContactRound className={ic()} />,
+      },
+      {
+        to: "/student/notifications",
+        label: "Notifications",
+        icon: <Bell className={ic()} />,
       },
       {
         to: "/student/settings",

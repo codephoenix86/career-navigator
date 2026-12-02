@@ -1,21 +1,40 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { AxiosError } from "axios";
+import { ChevronDown, Clock, Loader2, UserCheck, UserMinus, UserPlus, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { UserPlus, UserCheck, UserX, Clock, Loader2 } from "lucide-react";
 import {
-  connectionService,
-  type FriendStatus,
-} from "@/services/connection.service";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { connectionService, type FriendStatus } from "@/services/connection.service";
 import { useToast } from "@/components/ui/use-toast";
 
 interface FriendButtonProps {
   targetUserId: string;
+  targetName?: string;
   initialStatus: FriendStatus;
   connectionId?: string;
   onStatusChange?: (newStatus: FriendStatus, connectionId?: string) => void;
 }
 
+const errorMessage = (err: unknown, fallback: string) =>
+  (err as AxiosError<{ message?: string }>)?.response?.data?.message ?? fallback;
+
 const FriendButton = ({
   targetUserId,
+  targetName,
   initialStatus,
   connectionId: initialConnectionId,
   onStatusChange,
@@ -24,105 +43,40 @@ const FriendButton = ({
   const [status, setStatus] = useState<FriendStatus>(initialStatus);
   const [connId, setConnId] = useState<string | undefined>(initialConnectionId);
   const [loading, setLoading] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
-  const updateStatus = (newStatus: FriendStatus, newConnId?: string) => {
-    setStatus(newStatus);
-    setConnId(newConnId);
-    onStatusChange?.(newStatus, newConnId);
-  };
+  // Statuses often arrive after the card renders — stay in sync with the parent.
+  useEffect(() => {
+    setStatus(initialStatus);
+    setConnId(initialConnectionId);
+  }, [initialStatus, initialConnectionId]);
 
-  const handleAddFriend = async () => {
+  const run = async (
+    action: () => Promise<unknown>,
+    next: FriendStatus,
+    success: string,
+    failure: string,
+  ) => {
     setLoading(true);
     try {
-      await connectionService.sendFriendRequest(targetUserId);
-      updateStatus("pending_sent");
-      toast({ title: "Friend request sent!" });
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message ?? "Failed to send request",
-        variant: "destructive",
-      });
+      await action();
+      setStatus(next);
+      if (next === "none") setConnId(undefined);
+      onStatusChange?.(next, next === "none" ? undefined : connId);
+      toast({ title: success });
+    } catch (err) {
+      toast({ title: failure, description: errorMessage(err, "Please try again."), variant: "destructive" });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleCancelRequest = async () => {
-    setLoading(true);
-    try {
-      await connectionService.cancelFriendRequest(targetUserId);
-      updateStatus("none");
-      toast({ title: "Request cancelled" });
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message ?? "Failed to cancel",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAccept = async () => {
-    if (!connId) return;
-    setLoading(true);
-    try {
-      await connectionService.respondFriendRequest(connId, "accept");
-      updateStatus("accepted");
-      toast({ title: "Friend request accepted!" });
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message ?? "Failed to accept",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleReject = async () => {
-    if (!connId) return;
-    setLoading(true);
-    try {
-      await connectionService.respondFriendRequest(connId, "reject");
-      updateStatus("none");
-      toast({ title: "Request rejected" });
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message ?? "Failed to reject",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRemoveFriend = async () => {
-    setLoading(true);
-    try {
-      await connectionService.removeFriend(targetUserId);
-      updateStatus("none");
-      toast({ title: "Friend removed" });
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message ?? "Failed to remove",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const who = targetName ?? "this student";
 
   if (loading) {
     return (
-      <Button size="sm" variant="outline" disabled>
-        <Loader2 className="h-3 w-3 animate-spin mr-1" />
-        ...
+      <Button size="sm" variant="outline" disabled aria-busy>
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
       </Button>
     );
   }
@@ -130,38 +84,127 @@ const FriendButton = ({
   switch (status) {
     case "none":
       return (
-        <Button size="sm" variant="outline" onClick={handleAddFriend}>
-          <UserPlus className="h-3 w-3 mr-1" />
-          Add Friend
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            void run(
+              () => connectionService.sendFriendRequest(targetUserId),
+              "pending_sent",
+              `Friend request sent to ${who}`,
+              "Couldn't send request",
+            )
+          }
+        >
+          <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+          Add friend
         </Button>
       );
+
     case "pending_sent":
       return (
-        <Button size="sm" variant="secondary" onClick={handleCancelRequest}>
-          <Clock className="h-3 w-3 mr-1" />
-          Request Sent
+        <Button
+          size="sm"
+          variant="secondary"
+          title="Click to cancel your request"
+          onClick={() =>
+            void run(
+              () => connectionService.cancelFriendRequest(targetUserId),
+              "none",
+              "Request cancelled",
+              "Couldn't cancel request",
+            )
+          }
+        >
+          <Clock className="mr-1.5 h-3.5 w-3.5" />
+          Requested · Cancel
         </Button>
       );
+
     case "pending_received":
       return (
-        <div className="flex gap-1">
-          <Button size="sm" variant="default" onClick={handleAccept}>
-            <UserCheck className="h-3 w-3 mr-1" />
+        <div className="flex gap-1.5">
+          <Button
+            size="sm"
+            disabled={!connId}
+            onClick={() =>
+              connId &&
+              void run(
+                () => connectionService.respondFriendRequest(connId, "accept"),
+                "accepted",
+                `You and ${who} are now friends`,
+                "Couldn't accept request",
+              )
+            }
+          >
+            <UserCheck className="mr-1.5 h-3.5 w-3.5" />
             Accept
           </Button>
-          <Button size="sm" variant="outline" onClick={handleReject}>
-            <UserX className="h-3 w-3 mr-1" />
-            Reject
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!connId}
+            aria-label={`Decline request from ${who}`}
+            onClick={() =>
+              connId &&
+              void run(
+                () => connectionService.respondFriendRequest(connId, "reject"),
+                "none",
+                "Request declined",
+                "Couldn't decline request",
+              )
+            }
+          >
+            <UserX className="h-3.5 w-3.5" />
           </Button>
         </div>
       );
+
     case "accepted":
       return (
-        <Button size="sm" variant="secondary" onClick={handleRemoveFriend}>
-          <UserCheck className="h-3 w-3 mr-1" />
-          Friends
-        </Button>
+        <>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="secondary">
+                <UserCheck className="mr-1.5 h-3.5 w-3.5 text-accent" />
+                Friends
+                <ChevronDown className="ml-1 h-3.5 w-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirmRemove(true)}>
+                <UserMinus className="mr-2 h-4 w-4" />
+                Remove friend
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Remove {who} from your friends?</AlertDialogTitle>
+                <AlertDialogDescription>You can send a new friend request later.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep friend</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={() =>
+                    void run(
+                      () => connectionService.removeFriend(targetUserId),
+                      "none",
+                      "Friend removed",
+                      "Couldn't remove friend",
+                    )
+                  }
+                >
+                  Remove
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
       );
+
     default:
       return null;
   }

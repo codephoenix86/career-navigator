@@ -34,17 +34,46 @@ const successUiTypes = new Set([
   "course_enrolled",
 ]);
 
+/** Groups shown as filter tabs on the student notifications page (STU-19). */
+export const NOTIFICATION_CATEGORIES = {
+  applications: ["application_update", "interview_scheduled"],
+  learning: [
+    "session_scheduled",
+    "session_reminder",
+    "session_cancelled",
+    "course_update",
+    "course_enrolled",
+    "certificate_issued",
+    "assignment_created",
+    "assignment_graded",
+  ],
+  network: ["friend_request", "message_received"],
+  system: ["system", "reminder", "general"],
+} as const;
+type NotificationCategory = keyof typeof NOTIFICATION_CATEGORIES;
+
+const categoryOf = (type: string): NotificationCategory =>
+  (Object.keys(NOTIFICATION_CATEGORIES) as NotificationCategory[]).find((c) =>
+    (NOTIFICATION_CATEGORIES[c] as readonly string[]).includes(type),
+  ) ?? "system";
+
 function mapNotification(n: {
   _id: { toString: () => string };
   title: string;
   message: string;
   read: boolean;
   type: string;
+  link?: string | null;
   createdAt: Date;
 }) {
   return {
     id: n._id.toString(),
     message: n.title ? `${n.title}: ${n.message}` : n.message,
+    title: n.title ?? "",
+    body: n.message,
+    link: n.link ?? null,
+    category: categoryOf(n.type),
+    createdAt: n.createdAt,
     time: formatRelativeTime(n.createdAt),
     read: n.read,
     type: successUiTypes.has(n.type) ? ("success" as const) : ("info" as const),
@@ -589,25 +618,23 @@ export const listNotifications = async (
   res: Response,
 ): Promise<void> => {
   try {
-    const page = Number(req.query["page"]) || 1;
-    const limit = Number(req.query["limit"]) || 20;
+    const page = Math.max(1, Number(req.query["page"]) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query["limit"]) || 20));
+    const unreadOnly = req.query["unread"] === "true";
+    const category = routeParam(req.query["category"] as string | undefined);
+    const types =
+      category && category in NOTIFICATION_CATEGORIES
+        ? NOTIFICATION_CATEGORIES[category as NotificationCategory]
+        : undefined;
     const result = await notificationService.getByUserId(
       req.user!.userId,
       page,
       limit,
-      false,
+      unreadOnly,
+      types,
     );
     const notifications = result.notifications.map((n) =>
-      mapNotification(
-        n as unknown as {
-          _id: { toString: () => string };
-          title: string;
-          message: string;
-          read: boolean;
-          type: string;
-          createdAt: Date;
-        },
-      ),
+      mapNotification(n as unknown as Parameters<typeof mapNotification>[0]),
     );
     sendSuccess(res, 200, "OK", {
       notifications,
@@ -628,8 +655,8 @@ export const markNotificationRead = async (
 ): Promise<void> => {
   try {
     const id = routeParam(req.params["id"]);
-    if (!id) {
-      sendError(res, 400, "id required");
+    if (!id || !/^[0-9a-f]{24}$/i.test(id)) {
+      sendError(res, 404, "Notification not found");
       return;
     }
     await notificationService.markAsRead(id, req.user!.userId);

@@ -7,6 +7,30 @@ interface ApiEnvelope<T> {
   data: T;
 }
 
+export type NotificationCategory = "applications" | "learning" | "network" | "system";
+
+/** Full notification as returned by GET /student/notifications. */
+export interface StudentNotification {
+  id: string;
+  title: string;
+  body: string;
+  /** "title: body" — kept for compact displays. */
+  message: string;
+  link: string | null;
+  category: NotificationCategory;
+  createdAt: string;
+  time: string;
+  read: boolean;
+}
+
+export interface StudentNotificationPage {
+  items: StudentNotification[];
+  unreadCount: number;
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
 type ApiNotification = {
   id: string;
   message: string;
@@ -16,13 +40,45 @@ type ApiNotification = {
 };
 
 const toUiNotification = (n: ApiNotification): Notification => ({
-  id: Number(n.id),
+  id: n.id,
   message: n.message,
   time: n.time,
   read: n.read,
 });
 
 export const notificationsService = {
+  /** Paginated, filterable student notifications (STU-19). */
+  studentPage: async (params: {
+    page?: number;
+    limit?: number;
+    unread?: boolean;
+    category?: NotificationCategory;
+  }): Promise<StudentNotificationPage> => {
+    const { data } = await api.get<
+      ApiEnvelope<{
+        notifications: StudentNotification[];
+        unreadCount: number;
+        total: number;
+        page: number;
+        totalPages: number;
+      }>
+    >("/student/notifications", {
+      params: {
+        page: params.page,
+        limit: params.limit,
+        unread: params.unread ? "true" : undefined,
+        category: params.category,
+      },
+    });
+    return {
+      items: data.data.notifications,
+      unreadCount: data.data.unreadCount,
+      total: data.data.total,
+      page: data.data.page,
+      totalPages: Math.max(1, data.data.totalPages),
+    };
+  },
+
   listStudent: async (params?: {
     page?: number;
     limit?: number;
@@ -57,12 +113,15 @@ export const notificationsService = {
     };
   },
 
-  markStudentRead: async (id: number): Promise<void> => {
+  markStudentRead: async (id: string): Promise<void> => {
     await api.patch(`/student/notifications/${id}/read`);
   },
 
-  markRecruiterRead: async (id: number): Promise<void> => {
+  markAllStudentRead: async (): Promise<void> => {
+    await api.post("/student/notifications/read-all");
+  },
+
+  markRecruiterRead: async (id: string): Promise<void> => {
     await api.patch(`/recruiter/notifications/${id}/read`);
   },
 };
-

@@ -205,6 +205,21 @@ export const listPendingRequests = async (
   }
 };
 
+export const listSentRequests = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = connectionListQuerySchema.safeParse(req.query);
+    const raw = parsed.success ? parsed.data : { page: 1, limit: 20 };
+    const data = await connectionService.listSentRequests(req.user!.userId, {
+      page: raw.page,
+      limit: raw.limit,
+    });
+    sendSuccess(res, 200, "OK", data);
+  } catch (error) {
+    console.error("List sent requests error:", error);
+    sendError(res, 500, "Failed to list sent requests");
+  }
+};
+
 export const listFollowingRecruiters = async (
   req: Request,
   res: Response,

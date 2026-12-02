@@ -19,6 +19,7 @@ import DashboardMentors from "./DashboardMentors";
 import CourseCatalog from "./CourseCatalog";
 import CourseDetail from "./CourseDetail";
 import MyEnrollments from "./MyEnrollments";
+import NotificationsPage from "./NotificationsPage";
 
 const StudentDashboard = () => {
   return (
@@ -215,6 +216,19 @@ const StudentDashboard = () => {
             title="Mentors"
           >
             <DashboardMentors />
+          </DashboardLayout>
+        }
+      />
+
+      <Route
+        path="/notifications"
+        element={
+          <DashboardLayout
+            sections={STUDENT_SIDEBAR_SECTIONS}
+            role="student"
+            title="Notifications"
+          >
+            <NotificationsPage />
           </DashboardLayout>
         }
       />

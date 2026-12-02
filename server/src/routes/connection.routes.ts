@@ -9,6 +9,7 @@ import {
   unfollowUser,
   listFriends,
   listPendingRequests,
+  listSentRequests,
   listFollowingRecruiters,
   listFollowingMentors,
   getBulkFriendStatuses,
@@ -26,6 +27,7 @@ router.post("/friends/remove", removeFriend);
 router.post("/friends/cancel", cancelFriendRequest);
 router.get("/friends", listFriends);
 router.get("/friends/pending", listPendingRequests);
+router.get("/friends/sent", listSentRequests);
 router.get("/friends/statuses", getBulkFriendStatuses);
 
 // ── Follow (one-way) ──

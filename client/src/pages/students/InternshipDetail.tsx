@@ -17,7 +17,7 @@ import { studentCoursesService } from "@/services/studentCourses.service";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
-import { jobHasEnrolledSkillOverlap, enrolledSkillsFromRows } from "@/lib/skill-overlap";
+import { jobHasEnrolledSkillOverlap, enrolledSkillsFromRows, normalizeSkill } from "@/lib/skill-overlap";
 import {
   MapPin,
   Clock,
@@ -39,6 +39,37 @@ type InternshipDetailRecord = InternshipJob & {
 
 interface InternshipLocationState {
   internship?: InternshipDetailRecord;
+}
+
+const titleWords = (title: string) =>
+  new Set(
+    title
+      .toLowerCase()
+      .split(/[^a-z0-9+#]+/)
+      .filter((w) => w.length > 2 && w !== "intern" && w !== "internship"),
+  );
+
+/**
+ * Up to 3 listings most like `current`: shared skills count most, shared title
+ * words break ties. Falls back to the newest listings when nothing overlaps.
+ */
+function pickSimilar(current: InternshipJob | null, items: InternshipJob[]): InternshipJob[] {
+  const others = items.filter((item) => item.id !== current?.id);
+  if (!current) return others.slice(0, 3);
+
+  const skills = new Set(current.skills.map(normalizeSkill));
+  const words = titleWords(current.title);
+  const scored = others
+    .map((item) => {
+      const sharedSkills = item.skills.filter((s) => skills.has(normalizeSkill(s))).length;
+      const sharedWords = [...titleWords(item.title)].filter((w) => words.has(w)).length;
+      return { item, score: sharedSkills * 2 + sharedWords };
+    })
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((row) => row.item);
+
+  return [...scored, ...others.filter((o) => !scored.includes(o))].slice(0, 3);
 }
 
 const InternshipDetail = () => {
@@ -84,6 +115,16 @@ const InternshipDetail = () => {
   }, [user?.role]);
 
   useEffect(() => {
+    // Runs on every internship change — including clicks on "Similar internships",
+    // which reuse this component — so reset everything from the previous listing.
+    let cancelled = false;
+    setInternship(state?.internship ?? null);
+    setIsLoading(!state?.internship);
+    setMatchData(null);
+    setSuggestions(null);
+    setHasApplied(false);
+    window.scrollTo({ top: 0 });
+
     const loadDetail = async (): Promise<void> => {
       if (!id) {
         setIsLoading(false);
@@ -121,11 +162,13 @@ const InternshipDetail = () => {
             const combined = await combinedInternshipsService.list({ limit: 200 });
             resolved = combined.items.find((x) => x.id === id) ?? null;
           }
+          if (cancelled) return;
           setInternship(resolved);
         }
 
-        const combined = await combinedInternshipsService.list({ limit: 60 });
-        setSimilar(combined.items.filter((item) => item.id !== id).slice(0, 3));
+        const combined = await combinedInternshipsService.list({ limit: 160 });
+        if (cancelled) return;
+        setSimilar(pickSimilar(resolved, combined.items));
 
         // Load match data if user is student. Pass the listing's skills so scraped
         // (non-database) internships can be scored too.
@@ -136,22 +179,26 @@ const InternshipDetail = () => {
               getMatch(user._id, id, resolved.skills),
               getSuggestions(user._id, id, resolved.skills)
             ]);
+            if (cancelled) return;
             setMatchData(matchResult);
             setSuggestions(suggestionsResult);
           } catch (error) {
             console.error("Failed to load match data:", error);
           } finally {
-            setIsLoadingMatch(false);
+            if (!cancelled) setIsLoadingMatch(false);
           }
         }
       } catch (error) {
         console.error("Failed to load internship details:", error);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
     void loadDetail();
+    return () => {
+      cancelled = true;
+    };
   }, [id, state?.internship, user?._id, user?.role]);
 
   const applyOnPlatform = async (): Promise<void> => {

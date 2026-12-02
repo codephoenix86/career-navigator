@@ -15,6 +15,7 @@ import {
   updateStudentProfileSchema,
   parseResumeBodySchema,
   saveJobBodySchema,
+  withdrawApplicationBodySchema,
 } from "../validators/student.validator.js";
 import { formatRelativeTime } from "../utils/time.utils.js";
 
@@ -264,6 +265,34 @@ export const listApplications = async (
   } catch (error) {
     console.error(error);
     sendError(res, 500, "Failed to list applications");
+  }
+};
+
+export const withdrawApplication = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const applicationId = routeParam(req.params["applicationId"]);
+    if (!applicationId) {
+      sendError(res, 400, "Application ID required");
+      return;
+    }
+    const parsed = withdrawApplicationBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid request", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const data = await studentApplicationService.withdraw(
+      req.user!.userId,
+      applicationId,
+      parsed.data.reason,
+    );
+    sendSuccess(res, 200, "Application withdrawn", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to withdraw application");
   }
 };
 

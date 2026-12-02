@@ -801,17 +801,37 @@ async function seed() {
     if (appliedPairs.has(key)) continue;
     appliedPairs.add(key);
 
+    // Walk the application through the real stage order so its timeline is coherent:
+    // Applied → Screening → Interview → Offer, or Rejected after any earlier stage.
+    const finalStatus = pick(["Applied", "Screening", "Interview", "Offer", "Rejected"] as const);
+    const path: Array<"Applied" | "Screening" | "Interview" | "Offer" | "Rejected"> = ["Applied"];
+    if (finalStatus === "Rejected") {
+      const reachedBeforeRejection = randInt(0, 2); // rejected after Applied / Screening / Interview
+      path.push(...(["Screening", "Interview"] as const).slice(0, reachedBeforeRejection), "Rejected");
+    } else {
+      const order = ["Screening", "Interview", "Offer"] as const;
+      path.push(...order.slice(0, order.indexOf(finalStatus as (typeof order)[number]) + 1));
+    }
+    // Start far enough back that every later step (≤ 5 days each) is still in the past.
+    let when = pastDate(randInt(path.length * 5 + 1, 45));
+    const timeline = path.map((status, idx) => {
+      if (idx > 0) when = new Date(when.getTime() + randInt(1, 5) * 86_400_000);
+      return {
+        status,
+        changedAt: when,
+        note: null,
+        actor: idx === 0 ? ("student" as const) : ("recruiter" as const),
+      };
+    });
+
     applicationDocs.push({
       studentId: student._id,
       jobId: job._id,
-      status: pick([
-        "Applied",
-        "Screening",
-        "Interview",
-        "Offer",
-        "Rejected",
-      ] as const),
+      status: finalStatus,
       matchScore: computeMatchScore(student.studentSkills ?? [], job.skills ?? []),
+      timeline,
+      createdAt: timeline[0]!.changedAt,
+      updatedAt: timeline[timeline.length - 1]!.changedAt,
     });
   }
   const applications = await Application.insertMany(applicationDocs);

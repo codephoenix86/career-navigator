@@ -61,6 +61,10 @@ export const saveJobBodySchema = z.object({
     .optional(),
 });
 
+export const withdrawApplicationBodySchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
 export const catalogCourseListQuerySchema = z.object({
   keyword: z.string().optional(),
   category: z.string().optional(),

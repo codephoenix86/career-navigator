@@ -6,8 +6,19 @@ export const APPLICATION_STATUSES = [
   "Interview",
   "Offer",
   "Rejected",
+  "Withdrawn",
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+/** Statuses from which a student may withdraw (see recruiter state matrix). */
+export const WITHDRAWABLE_STATUSES: readonly ApplicationStatus[] = ["Applied", "Screening"];
+
+export interface IApplicationTimelineEntry {
+  status: ApplicationStatus;
+  changedAt: Date;
+  note: string | null;
+  actor: "student" | "recruiter" | "system";
+}
 
 export interface IApplication {
   _id: Types.ObjectId;
@@ -15,6 +26,9 @@ export interface IApplication {
   jobId: Types.ObjectId;
   status: ApplicationStatus;
   matchScore: number;
+  /** Every stage change, oldest first (STU-11). */
+  timeline: IApplicationTimelineEntry[];
+  withdrawnAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 
@@ -53,6 +67,21 @@ const applicationSchema = new Schema<IApplication>(
       min: 0,
       max: 100,
     },
+    timeline: {
+      type: [
+        new Schema<IApplicationTimelineEntry>(
+          {
+            status: { type: String, enum: APPLICATION_STATUSES, required: true },
+            changedAt: { type: Date, required: true },
+            note: { type: String, default: null, maxlength: 500 },
+            actor: { type: String, enum: ["student", "recruiter", "system"], required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    withdrawnAt: { type: Date, default: null },
     semanticMatchScore: { type: Number, default: null },
     semanticSimilarity: { type: Number, default: null },
     skillOverlapScore: { type: Number, default: null },

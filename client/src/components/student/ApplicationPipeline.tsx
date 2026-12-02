@@ -4,6 +4,7 @@ import type {
   StudentApplication,
   StudentApplicationStatus,
 } from "@/services/studentProfile.service";
+import { STATUS_PILL } from "@/lib/application-status";
 
 const STAGES: { status: StudentApplicationStatus; dot: string; bar: string }[] = [
   { status: "Applied", dot: "bg-chart-1", bar: "bg-chart-1" },
@@ -13,13 +14,6 @@ const STAGES: { status: StudentApplicationStatus; dot: string; bar: string }[] =
   { status: "Rejected", dot: "bg-chart-5", bar: "bg-chart-5" },
 ];
 
-const STATUS_PILL: Record<StudentApplicationStatus, string> = {
-  Applied: "bg-chart-1/10 text-chart-1",
-  Screening: "bg-chart-4/15 text-amber-700 dark:text-amber-400",
-  Interview: "bg-chart-3/10 text-chart-3",
-  Offer: "bg-chart-2/10 text-chart-2",
-  Rejected: "bg-chart-5/10 text-chart-5",
-};
 
 const formatDate = (value: string): string => {
   const d = new Date(value);
@@ -33,9 +27,12 @@ interface ApplicationPipelineProps {
 }
 
 const ApplicationPipeline = ({ applications }: ApplicationPipelineProps) => {
-  const total = applications.length;
+  // Withdrawn applications are no longer in the pipeline.
+  const active = applications.filter((a) => a.status !== "Withdrawn");
+  const withdrawn = applications.length - active.length;
+  const total = active.length;
   const counts = new Map<StudentApplicationStatus, number>();
-  for (const a of applications) counts.set(a.status, (counts.get(a.status) ?? 0) + 1);
+  for (const a of active) counts.set(a.status, (counts.get(a.status) ?? 0) + 1);
 
   const recent = [...applications]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
@@ -96,6 +93,11 @@ const ApplicationPipeline = ({ applications }: ApplicationPipelineProps) => {
               </div>
             ))}
           </dl>
+          {withdrawn > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {withdrawn} withdrawn application{withdrawn === 1 ? "" : "s"} not shown
+            </p>
+          )}
 
           <div className="mt-5 border-t border-border pt-4">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">

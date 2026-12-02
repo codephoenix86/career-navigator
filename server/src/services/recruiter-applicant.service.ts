@@ -270,7 +270,11 @@ class RecruiterApplicantService {
       return { applicants: [] };
     }
 
-    const match: Record<string, unknown> = { jobId: { $in: jobIds } };
+    // Withdrawn applications leave the recruiter pipeline entirely.
+    const match: Record<string, unknown> = {
+      jobId: { $in: jobIds },
+      status: { $ne: "Withdrawn" },
+    };
     if (
       filters.status &&
       filters.status !== "all" &&
@@ -398,8 +402,23 @@ class RecruiterApplicantService {
       throw new AppError(403, "Not allowed to update this application");
     }
 
+    if (app.status === "Withdrawn") {
+      throw new AppError(409, "The student has withdrawn this application");
+    }
+
     const next = recruiterStatusToApplication(status);
-    await Application.updateOne({ _id: applicationId }, { status: next });
+    if (next === app.status) {
+      return { applicationId, status };
+    }
+    await Application.updateOne(
+      { _id: applicationId },
+      {
+        status: next,
+        $push: {
+          timeline: { status: next, changedAt: new Date(), note: null, actor: "recruiter" },
+        },
+      },
+    );
 
     const student = await User.findById(app.studentId).select("_id").lean();
     if (student) {

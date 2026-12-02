@@ -13,6 +13,7 @@ import {
   saveJob,
   unsaveJob,
   listApplications,
+  withdrawApplication,
   getStudentProfile,
   patchStudentProfile,
   postResumeUpload,
@@ -56,6 +57,7 @@ router.get("/jobs/:jobId", getJob);
 router.post("/jobs/:jobId/apply", applyToJob);
 
 router.get("/applications", listApplications);
+router.post("/applications/:applicationId/withdraw", withdrawApplication);
 
 router.get("/profile", getStudentProfile);
 router.patch("/profile", patchStudentProfile);

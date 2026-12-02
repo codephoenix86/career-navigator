@@ -64,15 +64,36 @@ export type StudentApplicationStatus =
   | "Screening"
   | "Interview"
   | "Offer"
-  | "Rejected";
+  | "Rejected"
+  | "Withdrawn";
+
+export interface ApplicationTimelineEntry {
+  status: StudentApplicationStatus;
+  changedAt: string;
+  note: string | null;
+  actor: "student" | "recruiter" | "system";
+}
 
 export interface StudentApplication {
   id: string;
+  jobId: string;
   internship: string;
   company: string;
+  location: string;
+  workType: string;
+  duration: string;
+  stipend: string;
+  skills: string[];
+  jobIsActive: boolean;
   status: StudentApplicationStatus;
+  /** ISO timestamp the application was submitted. */
   date: string;
+  updatedAt: string;
   matchScore: number;
+  /** Every stage change, oldest first. */
+  timeline: ApplicationTimelineEntry[];
+  canWithdraw: boolean;
+  recruiter: { name: string; companyName: string | null; companyEmail: string | null } | null;
 }
 
 export interface UpdateStudentProfilePayload {
@@ -171,6 +192,10 @@ export const studentProfileService = {
       "/student/applications",
     );
     return data.data.applications;
+  },
+
+  withdrawApplication: async (applicationId: string, reason?: string): Promise<void> => {
+    await api.post(`/student/applications/${applicationId}/withdraw`, reason ? { reason } : {});
   },
 };
 

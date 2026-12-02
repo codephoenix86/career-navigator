@@ -1,36 +1,122 @@
-import { Application } from "../models/application.model.js";
+import { isValidObjectId } from "mongoose";
+import {
+  Application,
+  WITHDRAWABLE_STATUSES,
+  type ApplicationStatus,
+  type IApplicationTimelineEntry,
+} from "../models/application.model.js";
 import { Job } from "../models/job.model.js";
 import { User } from "../models/user.model.js";
 import { computeMatchScore } from "../utils/match-score.utils.js";
 import { AppError } from "./auth.service.js";
 import { notificationService } from "./notification.service.js";
 
+interface PopulatedJob {
+  _id: { toString(): string };
+  title: string;
+  company: string;
+  location: string;
+  workType: string;
+  duration: string;
+  stipend: string;
+  skills: string[];
+  isActive: boolean;
+  recruiterId: { toString(): string } | null;
+}
+
+interface RecruiterContact {
+  name: string;
+  companyName: string | null;
+  companyEmail: string | null;
+}
+
+/**
+ * Applications created before timelines existed have none stored; rebuild the
+ * best history we can from their timestamps so every card has a timeline.
+ */
+function timelineOf(app: {
+  status: ApplicationStatus;
+  timeline?: IApplicationTimelineEntry[];
+  createdAt: Date;
+  updatedAt: Date;
+}): IApplicationTimelineEntry[] {
+  if (app.timeline && app.timeline.length > 0) return app.timeline;
+  const entries: IApplicationTimelineEntry[] = [
+    { status: "Applied", changedAt: app.createdAt, note: null, actor: "student" },
+  ];
+  if (app.status !== "Applied") {
+    entries.push({ status: app.status, changedAt: app.updatedAt, note: null, actor: "system" });
+  }
+  return entries;
+}
+
 class StudentApplicationService {
   async listForStudent(studentId: string) {
     const apps = await Application.find({ studentId })
       .sort({ createdAt: -1 })
-      .populate<{ jobId: { title: string; company: string } }>(
+      .populate<{ jobId: PopulatedJob | null }>(
         "jobId",
-        "title company",
+        "title company location workType duration stipend skills isActive recruiterId",
       )
       .lean();
 
+    const recruiterIds = [
+      ...new Set(
+        apps.flatMap((a) => {
+          const job = a.jobId as unknown as PopulatedJob | null;
+          return job?.recruiterId ? [job.recruiterId.toString()] : [];
+        }),
+      ),
+    ];
+    const recruiters = await User.find({ _id: { $in: recruiterIds } })
+      .select("name companyName companyEmail")
+      .lean();
+    const contactById = new Map<string, RecruiterContact>(
+      recruiters.map((r) => [
+        r._id.toString(),
+        { name: r.name, companyName: r.companyName ?? null, companyEmail: r.companyEmail ?? null },
+      ]),
+    );
+
     return {
-      applications: apps.map((a) => {
-        const job = a.jobId as unknown as { title: string; company: string };
-        return {
-          id: a._id.toString(),
-          internship: job.title,
-          company: job.company,
-          status: a.status,
-          date: (a.createdAt as Date).toISOString().slice(0, 10),
-          matchScore: a.matchScore,
-        };
+      applications: apps.flatMap((a) => {
+        const job = a.jobId as unknown as PopulatedJob | null;
+        if (!job) return []; // job deleted — nothing meaningful to show
+        const createdAt = a.createdAt as Date;
+        return [
+          {
+            id: a._id.toString(),
+            jobId: job._id.toString(),
+            internship: job.title,
+            company: job.company,
+            location: job.location,
+            workType: job.workType,
+            duration: job.duration,
+            stipend: job.stipend,
+            skills: job.skills ?? [],
+            jobIsActive: job.isActive,
+            status: a.status,
+            date: createdAt.toISOString(),
+            updatedAt: (a.updatedAt as Date).toISOString(),
+            matchScore: a.matchScore,
+            timeline: timelineOf({
+              status: a.status,
+              timeline: a.timeline,
+              createdAt,
+              updatedAt: a.updatedAt as Date,
+            }),
+            canWithdraw: WITHDRAWABLE_STATUSES.includes(a.status),
+            recruiter: job.recruiterId ? contactById.get(job.recruiterId.toString()) ?? null : null,
+          },
+        ];
       }),
     };
   }
 
   async apply(studentId: string, jobId: string) {
+    if (!isValidObjectId(jobId)) {
+      throw new AppError(404, "Internship not found");
+    }
     const job = await Job.findOne({ _id: jobId, isActive: true });
     if (!job) {
       throw new AppError(404, "Internship not found");
@@ -38,7 +124,7 @@ class StudentApplicationService {
 
     const existing = await Application.findOne({ studentId, jobId });
     if (existing) {
-      throw new AppError(400, "You have already applied to this internship");
+      throw new AppError(409, "You have already applied to this internship");
     }
 
     const user = await User.findById(studentId)
@@ -52,6 +138,7 @@ class StudentApplicationService {
       jobId,
       status: "Applied",
       matchScore,
+      timeline: [{ status: "Applied", changedAt: new Date(), note: null, actor: "student" }],
     });
 
     if (job.recruiterId) {
@@ -72,6 +159,67 @@ class StudentApplicationService {
     }
 
     return { applicationId: created._id.toString() };
+  }
+
+  /**
+   * Student withdraws an application that a recruiter has not yet advanced past
+   * screening (STU-11). The recruiter is notified and the application leaves
+   * their pipeline.
+   */
+  async withdraw(studentId: string, applicationId: string, reason?: string) {
+    if (!isValidObjectId(applicationId)) {
+      throw new AppError(404, "Application not found");
+    }
+
+    const app = await Application.findOne({ _id: applicationId, studentId })
+      .populate<{ jobId: PopulatedJob | null }>("jobId", "title recruiterId")
+      .lean();
+    if (!app) {
+      throw new AppError(404, "Application not found");
+    }
+    if (app.status === "Withdrawn") {
+      throw new AppError(409, "This application is already withdrawn");
+    }
+    if (!WITHDRAWABLE_STATUSES.includes(app.status)) {
+      throw new AppError(
+        409,
+        `Applications at the ${app.status} stage can no longer be withdrawn`,
+      );
+    }
+
+    const note = reason?.trim() ? reason.trim().slice(0, 500) : null;
+    const now = new Date();
+
+    // Conditional update guards against a recruiter advancing it concurrently.
+    const result = await Application.updateOne(
+      { _id: app._id, status: { $in: WITHDRAWABLE_STATUSES } },
+      {
+        status: "Withdrawn",
+        withdrawnAt: now,
+        $push: { timeline: { status: "Withdrawn", changedAt: now, note, actor: "student" } },
+      },
+    );
+    if (result.modifiedCount === 0) {
+      throw new AppError(409, "This application changed stage — refresh and try again");
+    }
+
+    const job = app.jobId as unknown as PopulatedJob | null;
+    if (job?.recruiterId) {
+      const student = await User.findById(studentId).select("name").lean();
+      await notificationService.create({
+        userId: job.recruiterId.toString(),
+        title: "Application withdrawn",
+        message: `${student?.name ?? "A student"} withdrew their application for "${job.title}".`,
+        type: "application_update",
+        priority: "low",
+        link: `/recruiter/applicants`,
+        metadata: { applicationId: app._id.toString() },
+        senderId: studentId,
+        ...(student?.name ? { senderName: student.name } : {}),
+      });
+    }
+
+    return { applicationId: app._id.toString(), status: "Withdrawn" as const };
   }
 }
 

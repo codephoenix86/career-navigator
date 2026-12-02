@@ -4,7 +4,6 @@ import { Enrollment } from "../models/enrollment.model.js";
 import { User } from "../models/user.model.js";
 import { AppError } from "./auth.service.js";
 import { notificationService } from "./notification.service.js";
-import { CATALOG_COURSE_SEED_TEMPLATES } from "../data/catalog-course-seeds.js";
 
 export interface CatalogListQuery {
   keyword?: string | undefined;
@@ -13,27 +12,31 @@ export interface CatalogListQuery {
   limit: number;
 }
 
+type ModuleLike = { _id?: Types.ObjectId; order: number };
+
+/**
+ * Progress is measured against the course's *current* modules, so modules a
+ * mentor adds after enrollment count and removed modules don't.
+ */
+function progressFor(
+  modules: ModuleLike[],
+  moduleProgress: Array<{ moduleId: Types.ObjectId; completed: boolean }>,
+) {
+  const ids = new Set(modules.flatMap((m) => (m._id ? [m._id.toString()] : [])));
+  const completedIds = moduleProgress
+    .filter((mp) => mp.completed && ids.has(mp.moduleId.toString()))
+    .map((mp) => mp.moduleId.toString());
+  const total = ids.size;
+  return {
+    completedIds,
+    completedModules: completedIds.length,
+    totalModules: total,
+    progress: total === 0 ? 0 : Math.round((completedIds.length / total) * 100),
+  };
+}
+
 class StudentCourseService {
-  /** If there are no published courses but a mentor exists, insert demo catalog rows. */
-  async ensureCatalogSeeded(): Promise<void> {
-    const published = await Course.countDocuments({ isPublished: true });
-    if (published > 0) return;
-
-    const mentor = await User.findOne({ role: "mentor" }).select("_id").lean();
-    if (!mentor) return;
-
-    for (const tmpl of CATALOG_COURSE_SEED_TEMPLATES) {
-      await Course.create({
-        ...tmpl,
-        mentorId: mentor._id,
-        isPublished: true,
-        publishedAt: new Date(),
-      });
-    }
-  }
-
   async listCatalog(studentId: string, query: CatalogListQuery) {
-    await this.ensureCatalogSeeded();
 
     const filter: Record<string, unknown> = { isPublished: true };
 
@@ -109,7 +112,6 @@ class StudentCourseService {
   }
 
   async getCatalogCourse(studentId: string, courseId: string) {
-    await this.ensureCatalogSeeded();
 
     if (!Types.ObjectId.isValid(courseId)) {
       throw new AppError(400, "Invalid course id");
@@ -131,6 +133,9 @@ class StudentCourseService {
     }).lean();
 
     const mentor = await User.findById(course.mentorId).select("name").lean();
+    const progress = enrollment
+      ? progressFor(course.modules as unknown as ModuleLike[], enrollment.moduleProgress ?? [])
+      : null;
 
     return {
       course: {
@@ -144,14 +149,23 @@ class StudentCourseService {
         skills: course.skills,
         thumbnailUrl: course.thumbnailUrl,
         previewVideoUrl: course.previewVideoUrl,
-        modules: course.modules.map((m) => ({
-          id: (m as { _id?: Types.ObjectId })._id?.toString(),
-          title: m.title,
-          duration: m.duration,
-          contentType: m.contentType,
-          isFree: m.isFree,
-          order: m.order,
-        })),
+        modules: course.modules.map((m) => {
+          const id = (m as { _id?: Types.ObjectId })._id?.toString();
+          // Lesson content is only for enrolled students (or free preview modules).
+          const unlocked = Boolean(enrollment) || m.isFree;
+          return {
+            id,
+            title: m.title,
+            description: m.description,
+            duration: m.duration,
+            contentType: m.contentType,
+            contentUrl: unlocked ? m.contentUrl : null,
+            locked: !unlocked,
+            completed: id ? progress?.completedIds.includes(id) ?? false : false,
+            isFree: m.isFree,
+            order: m.order,
+          };
+        }),
         pricing: {
           amount: course.pricing.amount,
           currency: course.pricing.currency,
@@ -165,15 +179,17 @@ class StudentCourseService {
       enrollment: enrollment
         ? {
             id: enrollment._id.toString(),
-            progress: enrollment.progress,
+            progress: progress?.progress ?? 0,
+            completedModules: progress?.completedModules ?? 0,
+            totalModules: progress?.totalModules ?? course.modules.length,
             status: enrollment.status,
+            completedAt: enrollment.completedAt ?? null,
           }
         : null,
     };
   }
 
   async enroll(studentId: string, courseId: string) {
-    await this.ensureCatalogSeeded();
 
     if (!Types.ObjectId.isValid(courseId)) {
       throw new AppError(400, "Invalid course id");
@@ -269,6 +285,89 @@ class StudentCourseService {
     return { enrollmentId: created._id.toString() };
   }
 
+  /**
+   * Mark one module complete or incomplete (STU-16). Recomputes progress against
+   * the course's current modules; reaching 100% completes the enrollment, and
+   * un-completing a module re-opens it.
+   */
+  async setModuleCompletion(
+    studentId: string,
+    courseId: string,
+    moduleId: string,
+    completed: boolean,
+  ) {
+    if (!Types.ObjectId.isValid(courseId) || !Types.ObjectId.isValid(moduleId)) {
+      throw new AppError(404, "Module not found");
+    }
+
+    const [course, enrollment] = await Promise.all([
+      Course.findOne({ _id: courseId, isPublished: true }).select("title modules mentorId"),
+      Enrollment.findOne({ studentId, courseId, status: { $in: ["active", "completed"] } }),
+    ]);
+    if (!course) throw new AppError(404, "Course not found");
+    if (!enrollment) throw new AppError(403, "Enroll in this course to track progress");
+
+    const moduleExists = course.modules.some(
+      (m) => (m as unknown as ModuleLike)._id?.toString() === moduleId,
+    );
+    if (!moduleExists) throw new AppError(404, "Module not found");
+
+    const now = new Date();
+    const entry = enrollment.moduleProgress.find((mp) => mp.moduleId.toString() === moduleId);
+    if (entry) {
+      entry.completed = completed;
+      entry.completedAt = completed ? now : null;
+    } else {
+      enrollment.moduleProgress.push({
+        moduleId: new Types.ObjectId(moduleId),
+        completed,
+        completedAt: completed ? now : null,
+        timeSpent: 0,
+      });
+    }
+
+    const p = progressFor(course.modules as unknown as ModuleLike[], enrollment.moduleProgress);
+    const wasCompleted = enrollment.status === "completed";
+    const nowCompleted = p.totalModules > 0 && p.completedModules === p.totalModules;
+
+    enrollment.lastAccessedAt = now;
+    enrollment.markModified("moduleProgress");
+    enrollment.status = nowCompleted ? "completed" : "active";
+    enrollment.isCompleted = nowCompleted;
+    enrollment.completedAt = nowCompleted ? (enrollment.completedAt ?? now) : null;
+    await enrollment.save();
+    // The pre-save hook recomputes progress from stored entries; store the
+    // authoritative value measured against current modules.
+    if (enrollment.progress !== p.progress) {
+      await Enrollment.updateOne({ _id: enrollment._id }, { progress: p.progress });
+    }
+
+    if (nowCompleted && !wasCompleted) {
+      await Course.updateOne({ _id: course._id }, { $inc: { completionCount: 1 } });
+      await notificationService.create({
+        userId: studentId,
+        title: "Course completed",
+        message: `You completed every module of ${course.title}. Nice work!`,
+        type: "course_update",
+        link: `/student/courses/${courseId}`,
+      });
+    } else if (!nowCompleted && wasCompleted) {
+      await Course.updateOne(
+        { _id: course._id, completionCount: { $gt: 0 } },
+        { $inc: { completionCount: -1 } },
+      );
+    }
+
+    return {
+      moduleId,
+      completed,
+      progress: p.progress,
+      completedModules: p.completedModules,
+      totalModules: p.totalModules,
+      status: enrollment.status,
+    };
+  }
+
   async dropEnrollment(studentId: string, courseId: string) {
     if (!Types.ObjectId.isValid(courseId)) {
       throw new AppError(400, "Invalid course id");
@@ -294,7 +393,6 @@ class StudentCourseService {
   }
 
   async listMyEnrollments(studentId: string) {
-    await this.ensureCatalogSeeded();
 
     const rows = await Enrollment.find({
       studentId,
@@ -306,7 +404,7 @@ class StudentCourseService {
     const courseIds = rows.map((r) => r.courseId);
     const courses = await Course.find({ _id: { $in: courseIds } })
       .select(
-        "title shortDescription level duration category skills thumbnailUrl",
+        "title shortDescription level duration category skills thumbnailUrl modules",
       )
       .lean();
     const byId = new Map(courses.map((c) => [c._id.toString(), c]));
@@ -324,9 +422,24 @@ class StudentCourseService {
           category: c?.category ?? "",
           skills: c?.skills ?? [],
           thumbnailUrl: c?.thumbnailUrl ?? null,
-          progress: e.progress,
+          ...(() => {
+            const p = progressFor(
+              (c?.modules ?? []) as unknown as ModuleLike[],
+              e.moduleProgress ?? [],
+            );
+            const next = [...((c?.modules ?? []) as unknown as Array<ModuleLike & { title: string }>)]
+              .sort((a, b) => a.order - b.order)
+              .find((m) => m._id && !p.completedIds.includes(m._id.toString()));
+            return {
+              progress: p.progress,
+              completedModules: p.completedModules,
+              totalModules: p.totalModules,
+              nextModuleTitle: next?.title ?? null,
+            };
+          })(),
           status: e.status,
           enrolledAt: e.enrolledAt,
+          lastAccessedAt: e.lastAccessedAt ?? null,
         };
       }),
     };

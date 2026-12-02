@@ -16,6 +16,7 @@ import publicRecruitersRoutes from "./routes/public-recruiters.routes.js";
 import publicMentorsRoutes from "./routes/public-mentors.routes.js";
 import connectionRoutes from "./routes/connection.routes.js";
 import matchRoutes from "./routes/match.routes.js";
+import publicStatsRoutes from "./routes/public-stats.routes.js";
 import { ENV } from "./config/env.js";
 
 const app = express();
@@ -110,6 +111,7 @@ app.use("/api/students", publicStudentsRoutes);
 app.use("/api/recruiters", publicRecruitersRoutes);
 app.use("/api/mentors", publicMentorsRoutes);
 app.use("/api/connections", connectionRoutes);
+app.use("/api/stats", publicStatsRoutes);
 app.use("/api", matchRoutes);
 
 // ── Health Check ─────────────────────────────────────

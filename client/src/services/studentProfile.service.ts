@@ -21,7 +21,11 @@ export interface StudentProfile {
   semester: string | null;
   experienceSummary: string | null;
   profileCompletion: number;
+  /** Weighted checklist behind profileCompletion (weights sum to 100). */
+  completionItems: ProfileCompletionItem[];
   studentSkills: string[];
+  /** Skills proven by passing a platform assessment. */
+  verifiedSkills: Array<{ skill: string; score: number; verifiedAt: string }>;
   studentProjects: string[];
   achievements: string[];
   codingProfiles: {
@@ -37,12 +41,23 @@ export interface StudentProfile {
   updatedAt: string;
 }
 
+export interface ProfileCompletionItem {
+  key: string;
+  label: string;
+  /** Percentage points this item adds when done. */
+  weight: number;
+  done: boolean;
+  tip: string;
+  action: "profile" | "resume";
+}
+
 export interface StudentDashboardStats {
   student: {
     applicationsSubmitted: number;
     interviewsScheduled: number;
     profileViews: number;
-    matchScore: number;
+    /** Average fit across applied jobs; null when there are none to average. */
+    matchScore: number | null;
   };
 }
 
@@ -51,15 +66,36 @@ export type StudentApplicationStatus =
   | "Screening"
   | "Interview"
   | "Offer"
-  | "Rejected";
+  | "Rejected"
+  | "Withdrawn";
+
+export interface ApplicationTimelineEntry {
+  status: StudentApplicationStatus;
+  changedAt: string;
+  note: string | null;
+  actor: "student" | "recruiter" | "system";
+}
 
 export interface StudentApplication {
   id: string;
+  jobId: string;
   internship: string;
   company: string;
+  location: string;
+  workType: string;
+  duration: string;
+  stipend: string;
+  skills: string[];
+  jobIsActive: boolean;
   status: StudentApplicationStatus;
+  /** ISO timestamp the application was submitted. */
   date: string;
+  updatedAt: string;
   matchScore: number;
+  /** Every stage change, oldest first. */
+  timeline: ApplicationTimelineEntry[];
+  canWithdraw: boolean;
+  recruiter: { name: string; companyName: string | null; companyEmail: string | null } | null;
 }
 
 export interface UpdateStudentProfilePayload {
@@ -158,6 +194,10 @@ export const studentProfileService = {
       "/student/applications",
     );
     return data.data.applications;
+  },
+
+  withdrawApplication: async (applicationId: string, reason?: string): Promise<void> => {
+    await api.post(`/student/applications/${applicationId}/withdraw`, reason ? { reason } : {});
   },
 };
 

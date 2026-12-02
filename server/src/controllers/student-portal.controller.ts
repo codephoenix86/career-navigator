@@ -5,6 +5,8 @@ import { studentDashboardService } from "../services/student-dashboard.service.j
 import { studentSkillGapService } from "../services/student-skill-gap.service.js";
 import { studentProfileService } from "../services/student-profile.service.js";
 import { studentContentService } from "../services/student-content.service.js";
+import { studentSavedJobService } from "../services/student-saved-job.service.js";
+import { studentAssessmentService } from "../services/student-assessment.service.js";
 import { notificationService } from "../services/notification.service.js";
 import { User } from "../models/user.model.js";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
@@ -13,6 +15,10 @@ import {
   jobListQuerySchema,
   updateStudentProfileSchema,
   parseResumeBodySchema,
+  saveJobBodySchema,
+  withdrawApplicationBodySchema,
+  startAssessmentBodySchema,
+  submitAssessmentBodySchema,
 } from "../validators/student.validator.js";
 import { formatRelativeTime } from "../utils/time.utils.js";
 
@@ -28,17 +34,46 @@ const successUiTypes = new Set([
   "course_enrolled",
 ]);
 
+/** Groups shown as filter tabs on the student notifications page (STU-19). */
+export const NOTIFICATION_CATEGORIES = {
+  applications: ["application_update", "interview_scheduled"],
+  learning: [
+    "session_scheduled",
+    "session_reminder",
+    "session_cancelled",
+    "course_update",
+    "course_enrolled",
+    "certificate_issued",
+    "assignment_created",
+    "assignment_graded",
+  ],
+  network: ["friend_request", "message_received"],
+  system: ["system", "reminder", "general"],
+} as const;
+type NotificationCategory = keyof typeof NOTIFICATION_CATEGORIES;
+
+const categoryOf = (type: string): NotificationCategory =>
+  (Object.keys(NOTIFICATION_CATEGORIES) as NotificationCategory[]).find((c) =>
+    (NOTIFICATION_CATEGORIES[c] as readonly string[]).includes(type),
+  ) ?? "system";
+
 function mapNotification(n: {
   _id: { toString: () => string };
   title: string;
   message: string;
   read: boolean;
   type: string;
+  link?: string | null;
   createdAt: Date;
 }) {
   return {
     id: n._id.toString(),
     message: n.title ? `${n.title}: ${n.message}` : n.message,
+    title: n.title ?? "",
+    body: n.message,
+    link: n.link ?? null,
+    category: categoryOf(n.type),
+    createdAt: n.createdAt,
     time: formatRelativeTime(n.createdAt),
     read: n.read,
     type: successUiTypes.has(n.type) ? ("success" as const) : ("info" as const),
@@ -193,6 +228,63 @@ export const applyToJob = async (
   }
 };
 
+export const listSavedJobs = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const data = await studentSavedJobService.list(req.user!.userId);
+    sendSuccess(res, 200, "OK", data);
+  } catch (error) {
+    console.error(error);
+    sendError(res, 500, "Failed to load saved internships");
+  }
+};
+
+export const saveJob = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const jobId = routeParam(req.params["jobId"]);
+    if (!jobId) {
+      sendError(res, 400, "Job ID required");
+      return;
+    }
+    const parsed = saveJobBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid listing details", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const data = await studentSavedJobService.save(
+      req.user!.userId,
+      jobId,
+      parsed.data.snapshot,
+    );
+    sendSuccess(res, 201, "Internship saved", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to save internship");
+  }
+};
+
+export const unsaveJob = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const jobId = routeParam(req.params["jobId"]);
+    if (!jobId) {
+      sendError(res, 400, "Job ID required");
+      return;
+    }
+    await studentSavedJobService.unsave(req.user!.userId, jobId);
+    sendSuccess(res, 200, "Internship removed from saved", { jobKey: jobId });
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to remove saved internship");
+  }
+};
+
 export const listApplications = async (
   req: Request,
   res: Response,
@@ -205,6 +297,34 @@ export const listApplications = async (
   } catch (error) {
     console.error(error);
     sendError(res, 500, "Failed to list applications");
+  }
+};
+
+export const withdrawApplication = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const applicationId = routeParam(req.params["applicationId"]);
+    if (!applicationId) {
+      sendError(res, 400, "Application ID required");
+      return;
+    }
+    const parsed = withdrawApplicationBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid request", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const data = await studentApplicationService.withdraw(
+      req.user!.userId,
+      applicationId,
+      parsed.data.reason,
+    );
+    sendSuccess(res, 200, "Application withdrawn", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to withdraw application");
   }
 };
 
@@ -417,27 +537,6 @@ export const postParseResume = async (
   }
 };
 
-export const getQuiz = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const skill = routeParam(
-      req.query["skill"] as string | string[] | undefined,
-    );
-    const rawCount = routeParam(
-      req.query["count"] as string | string[] | undefined,
-    );
-    const count = rawCount ? Number(rawCount) : undefined;
-    const data = studentContentService.getQuiz(skill, count);
-    sendSuccess(res, 200, "OK", data);
-  } catch (error) {
-    if (error instanceof AppError) {
-      sendError(res, error.statusCode, error.message);
-      return;
-    }
-    console.error(error);
-    sendError(res, 500, "Failed to load quiz");
-  }
-};
-
 export const getRoadmap = async (
   req: Request,
   res: Response,
@@ -506,7 +605,7 @@ export const getCourses = async (
           .map((f) => f.trim())
           .filter(Boolean)
       : undefined;
-    const data = studentContentService.getCourses(fields);
+    const data = await studentContentService.getCourses(fields);
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     console.error(error);
@@ -519,25 +618,23 @@ export const listNotifications = async (
   res: Response,
 ): Promise<void> => {
   try {
-    const page = Number(req.query["page"]) || 1;
-    const limit = Number(req.query["limit"]) || 20;
+    const page = Math.max(1, Number(req.query["page"]) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query["limit"]) || 20));
+    const unreadOnly = req.query["unread"] === "true";
+    const category = routeParam(req.query["category"] as string | undefined);
+    const types =
+      category && category in NOTIFICATION_CATEGORIES
+        ? NOTIFICATION_CATEGORIES[category as NotificationCategory]
+        : undefined;
     const result = await notificationService.getByUserId(
       req.user!.userId,
       page,
       limit,
-      false,
+      unreadOnly,
+      types,
     );
     const notifications = result.notifications.map((n) =>
-      mapNotification(
-        n as unknown as {
-          _id: { toString: () => string };
-          title: string;
-          message: string;
-          read: boolean;
-          type: string;
-          createdAt: Date;
-        },
-      ),
+      mapNotification(n as unknown as Parameters<typeof mapNotification>[0]),
     );
     sendSuccess(res, 200, "OK", {
       notifications,
@@ -558,8 +655,8 @@ export const markNotificationRead = async (
 ): Promise<void> => {
   try {
     const id = routeParam(req.params["id"]);
-    if (!id) {
-      sendError(res, 400, "id required");
+    if (!id || !/^[0-9a-f]{24}$/i.test(id)) {
+      sendError(res, 404, "Notification not found");
       return;
     }
     await notificationService.markAsRead(id, req.user!.userId);
@@ -580,5 +677,70 @@ export const markAllNotificationsRead = async (
   } catch (error) {
     console.error(error);
     sendError(res, 500, "Failed to update notifications");
+  }
+};
+
+// ── Skill assessments (STU-13/14) ─────────────────────
+
+function sendAppError(res: Response, error: unknown, fallback: string): void {
+  if (error instanceof AppError) {
+    sendError(res, error.statusCode, error.message);
+    return;
+  }
+  console.error(error);
+  sendError(res, 500, fallback);
+}
+
+export const listAssessmentTopics = async (req: Request, res: Response): Promise<void> => {
+  try {
+    sendSuccess(res, 200, "OK", await studentAssessmentService.listTopics(req.user!.userId));
+  } catch (error) {
+    sendAppError(res, error, "Failed to load assessment topics");
+  }
+};
+
+export const startAssessment = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = startAssessmentBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid request", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const data = await studentAssessmentService.start(
+      req.user!.userId,
+      parsed.data.topic,
+      parsed.data.count,
+      parsed.data.durationMinutes,
+    );
+    sendSuccess(res, 201, "Assessment started", data);
+  } catch (error) {
+    sendAppError(res, error, "Failed to start assessment");
+  }
+};
+
+export const submitAssessment = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const attemptId = routeParam(req.params["attemptId"]);
+    const parsed = submitAssessmentBodySchema.safeParse(req.body ?? {});
+    if (!attemptId || !parsed.success) {
+      sendError(res, 400, "Invalid submission");
+      return;
+    }
+    const data = await studentAssessmentService.submit(
+      req.user!.userId,
+      attemptId,
+      parsed.data.answers,
+    );
+    sendSuccess(res, 200, "Assessment submitted", data);
+  } catch (error) {
+    sendAppError(res, error, "Failed to submit assessment");
+  }
+};
+
+export const listAssessmentHistory = async (req: Request, res: Response): Promise<void> => {
+  try {
+    sendSuccess(res, 200, "OK", await studentAssessmentService.history(req.user!.userId));
+  } catch (error) {
+    sendAppError(res, error, "Failed to load assessment history");
   }
 };

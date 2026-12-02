@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { optionalAuthenticate } from "../middleware/auth.middleware.js";
 import {
   getPublicStudent,
   listPublicStudents,
@@ -10,7 +11,7 @@ const router = Router();
 router.get("/", listPublicStudents);
 
 // Public: fetch one non-sensitive student profile
-router.get("/:studentId", getPublicStudent);
+router.get("/:studentId", optionalAuthenticate, getPublicStudent);
 
 export default router;
 

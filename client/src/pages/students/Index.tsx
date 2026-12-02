@@ -1,444 +1,489 @@
-import { useRef, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  BookOpen,
+  Briefcase,
+  Building2,
+  FileSearch,
+  MapPin,
+  RadioReceiver,
+  Route,
+  Search,
+  Send,
+  Sparkles,
+  Telescope,
+  UserRoundPen,
+  Users,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
-import {
-  FileSearch,
-  Route,
-  RadioReceiver,
-  Star,
-  ChevronLeft,
-  ChevronRight,
-  Telescope,
-  Flame,
-} from "lucide-react";
+import { CountUp, Reveal, RotatingWord } from "@/components/motion/motion";
 import { appIconLg } from "@/lib/app-icon-class";
 import { APP_DISPLAY_NAME } from "@/constants/brand";
+import { jobService, type InternshipJob } from "@/services/jobService";
+import { platformStatsService, type PlatformStats } from "@/services/platformStats.service";
 
-const feat = appIconLg;
-
-// --- Mock Data ---
 const features = [
   {
-    icon: <FileSearch className={feat()} />,
-    title: "AI Resume Matching",
-    desc: "Our AI analyzes your resume and matches you with the most relevant internships automatically.",
+    icon: <FileSearch className={appIconLg()} />,
+    title: "Resume-aware matching",
+    desc: "Upload your resume and see exactly which required skills you already have — and which ones each internship still needs.",
   },
   {
-    icon: <Route className={feat()} />,
-    title: "Skill Tracking",
-    desc: "Evaluate your skills, track progress, and follow personalized improvement roadmaps.",
+    icon: <Route className={appIconLg()} />,
+    title: "Skill roadmaps",
+    desc: "Pick your target field, follow a step-by-step roadmap, and take timed skill assessments to prove what you know.",
   },
   {
-    icon: <RadioReceiver className={feat()} />,
-    title: "Real-Time Updates",
-    desc: "Get instant notifications on application status changes and recruiter responses.",
+    icon: <RadioReceiver className={appIconLg()} />,
+    title: "Application tracking",
+    desc: "Every application in one pipeline, with a notification the moment a recruiter moves you to the next stage.",
   },
 ];
 
-const stats = [
-  { value: "10,000+", label: "Active Internships" },
-  { value: "50,000+", label: "Students Placed" },
-  { value: "2,000+", label: "Top Companies" },
-  { value: "95%", label: "Satisfaction Rate" },
-];
-
-const testimonials = [
+const steps = [
   {
-    name: "Priya M.",
-    role: "SDE Intern at Google",
-    quote: `${APP_DISPLAY_NAME} matched me with my dream internship in just 2 weeks. The AI resume analysis was spot on!`,
+    icon: UserRoundPen,
+    title: "Build your profile",
+    desc: "Add your skills, projects and resume. Your profile score shows exactly what to add next.",
   },
   {
-    name: "Rahul K.",
-    role: "Data Science Intern",
-    quote:
-      "The skill tracking feature helped me identify gaps and improve before applying. Highly recommended!",
+    icon: Sparkles,
+    title: "See where you fit",
+    desc: "Every internship shows your match score, the skills you have and the ones to learn.",
   },
   {
-    name: "Anita S.",
-    role: "Recruiter at TechCorp",
-    quote:
-      "We reduced our screening time by 60% with the AI match scoring. Best hiring tool we've used.",
-  },
-  {
-    name: "John D.",
-    role: "Product Intern at Uber",
-    quote:
-      "The platform is incredibly intuitive. I found an internship that matched my exact skill set.",
-  },
-  {
-    name: "Sarah L.",
-    role: "UX Designer",
-    quote:
-      "I love the clean interface and how easy it is to track my applications.",
+    icon: Send,
+    title: "Apply and grow",
+    desc: "Track each application stage, take courses and earn verified skill badges recruiters trust.",
   },
 ];
 
-const trendingCards = [
-  {
-    id: 1,
-    title: "Placement Courses with AI",
-    desc: "Get placed at Amazon, Flipkart, Samsung and 200+ companies.",
-    type: "gradient",
-  },
-  {
-    id: 2,
-    title: "GenZ Career Masterclass",
-    desc: "Attend, Get Assessed, Get Certified.",
-    type: "white",
-  },
-  {
-    id: 3,
-    title: "Special College Offer",
-    desc: "Flat 80% OFF on all online trainings.",
-    type: "gradient-reverse",
-  },
-  {
-    id: 4,
-    title: "Full Stack Development",
-    desc: "Master React, Node, and AI integration.",
-    type: "white",
-  },
-  {
-    id: 5,
-    title: "Data Science Bootcamp",
-    desc: "Learn Python, ML, and Analytics.",
-    type: "white",
-  },
-];
+const formatCount = (n: number): string => new Intl.NumberFormat("en-IN").format(n);
 
-const companies = [
-  { id: 1, src: "/images/company1.png", alt: "Company 1" },
-  { id: 2, src: "/images/company2.png", alt: "Company 2" },
-  { id: 3, src: "/images/company3.png", alt: "Company 3" },
-  { id: 4, src: "/images/company4.png", alt: "Company 4" },
-  { id: 5, src: "/images/company5.png", alt: "Company 5" },
-];
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
 
 const Index = () => {
-  // --- Refs ---
-  const companyRef = useRef<HTMLDivElement>(null);
-  const trendingRef = useRef<HTMLDivElement>(null);
-  const testimonialRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const [stats, setStats] = useState<PlatformStats | null>(null);
+  const [feed, setFeed] = useState<InternshipJob[] | null>(null);
+  const [query, setQuery] = useState("");
 
-  // --- State for Pausing ---
-  const [isTrendingPaused, setIsTrendingPaused] = useState(false);
-  const [isTestimonialPaused, setIsTestimonialPaused] = useState(false);
+  useEffect(() => {
+    platformStatsService.get().then(setStats).catch(() => setStats(null));
+    jobService
+      .getJobs({ limit: 120 })
+      .then((res) => setFeed(res.data))
+      .catch(() => setFeed([]));
+  }, []);
 
-  // --- Smooth Scroll Hook ---
-  const useSmoothScroll = (
-    ref: React.RefObject<HTMLDivElement>,
-    isPaused: boolean,
-    speed: number = 1,
-  ) => {
-    useEffect(() => {
-      let animationFrameId: number;
-
-      const animate = () => {
-        if (ref.current && !isPaused) {
-          const container = ref.current;
-          container.scrollLeft += speed;
-
-          // INFINITE LOOP LOGIC
-          if (container.scrollLeft >= container.scrollWidth / 2) {
-            container.scrollLeft = 0;
-          }
-        }
-        animationFrameId = requestAnimationFrame(animate);
-      };
-
-      animationFrameId = requestAnimationFrame(animate);
-      return () => cancelAnimationFrame(animationFrameId);
-    }, [isPaused, ref, speed]);
-  };
-
-  // Apply Scroll Logic
-  useSmoothScroll(companyRef, false, 0.6); // Companies (No pause needed)
-  useSmoothScroll(trendingRef, isTrendingPaused, 0.8);
-  useSmoothScroll(testimonialRef, isTestimonialPaused, 0.5);
-
-  // Manual Button Scroll Handler
-  const handleManualScroll = (
-    ref: React.RefObject<HTMLDivElement>,
-    direction: "left" | "right",
-  ) => {
-    if (ref.current) {
-      const scrollAmount = 400;
-      ref.current.scrollBy({
-        left: direction === "left" ? -scrollAmount : scrollAmount,
-        behavior: "smooth",
-      });
+  const { openings, companies, popularSkills } = useMemo(() => {
+    const names = new Set<string>([...(stats?.companies ?? []), ...(feed ?? []).map((j) => j.company)]);
+    names.delete("Unknown Company");
+    // Most requested skills across live listings → quick search chips.
+    const tally = new Map<string, number>();
+    for (const job of feed ?? []) {
+      for (const skill of job.skills) tally.set(skill, (tally.get(skill) ?? 0) + 1);
     }
+    return {
+      openings: (stats?.activeJobs ?? 0) + (feed?.length ?? 0),
+      companies: [...names],
+      popularSkills: [...tally.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([skill]) => skill),
+    };
+  }, [stats, feed]);
+
+  const ready = stats !== null && feed !== null;
+  const latest = (feed ?? []).slice(0, 6);
+  const newest = feed?.[0];
+  const half = Math.ceil(companies.length / 2);
+  const companyRows = companies.length > 10 ? [companies.slice(0, half), companies.slice(half)] : [companies];
+
+  const search = (e: FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    navigate(q ? `/internships?q=${encodeURIComponent(q)}` : "/internships");
   };
+
+  const statItems = [
+    { icon: Briefcase, value: openings, label: "Open internships" },
+    { icon: Building2, value: companies.length, label: "Companies hiring" },
+    { icon: Users, value: stats?.students ?? 0, label: "Students" },
+    { icon: BookOpen, value: stats?.publishedCourses ?? 0, label: "Courses" },
+  ];
 
   return (
-    <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_hsl(var(--primary)/0.15),_transparent_50%),radial-gradient(circle_at_bottom_right,_hsl(var(--accent)/0.15),_transparent_50%)]">
-      {/* Utility Style to ensure no-scrollbar works cross-browser */}
-      <style>{`
-        .no-scrollbar::-webkit-scrollbar {
-          display: none;
-        }
-        .no-scrollbar {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-      `}</style>
-
+    <div className="min-h-screen overflow-x-hidden bg-background">
       <Navbar />
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-accent/10" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-28 relative z-10">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div className="space-y-6 animate-fade-up">
-              <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
-                <Telescope className="h-4 w-4 stroke-[1.65]" />
-                AI-powered career platform
-              </div>
-              <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-                Launch Your Career with
-                <span className="gradient-text">
-                  {" "}
-                  Smart Internship Matching
-                </span>
-              </h1>
-              <p className="text-lg text-muted-foreground">
-                Discover internships, improve your skills, track applications
-                and get hired faster — all in one intelligent platform.
-              </p>
-              <div className="flex gap-4">
-                <Link to="/register">
-                  <Button
-                    size="lg"
-                    className="gradient-primary text-primary-foreground border-0 px-8"
-                  >
-                    Get Started
-                  </Button>
-                </Link>
-                <Link to="/internships">
-                  <Button size="lg" variant="outline" className="px-8">
-                    Explore Internships
-                  </Button>
-                </Link>
-              </div>
-            </div>
-            <div className="relative h-[420px] hidden lg:block">
-              <div className="absolute inset-0 rounded-2xl overflow-hidden shadow-2xl">
-                <img
-                  src="images/hero-1.png"
-                  className="absolute inset-0 w-full h-full object-cover"
-                  alt="Hero"
-                />
-              </div>
-            </div>
-          </div>
+      {/* ── Hero ── */}
+      <section className="relative isolate overflow-hidden">
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+          <div className="landing-blob absolute -left-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-primary/15 blur-3xl" />
+          <div className="landing-blob-slow absolute -bottom-40 right-[-10rem] h-[30rem] w-[30rem] rounded-full bg-accent/15 blur-3xl" />
         </div>
-      </section>
 
-      {/* --- HIRING COMPANIES STRIP (UPDATED) --- */}
-      <section className="border-y border-border/60 bg-card py-10 overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="flex items-center gap-6 font-semibold mb-8">
-            <span className="font-display text-3xl font-bold text-primary">10K+</span>
-            <span className="text-sm text-muted-foreground uppercase tracking-wide">
-              Openings Daily
-            </span>
-          </div>
-
-          <div className="relative">
-            <div className="pointer-events-none absolute bottom-0 left-0 top-0 z-10 w-20 bg-gradient-to-r from-card to-transparent" />
-            <div className="pointer-events-none absolute bottom-0 right-0 top-0 z-10 w-20 bg-gradient-to-l from-card to-transparent" />
-
-            <div
-              ref={companyRef}
-              // UPDATED: Used 'overflow-hidden' instead of 'overflow-x-auto'.
-              // This completely kills the scrollbar but keeps JS scrolling active.
-              className="flex items-center gap-16 overflow-hidden whitespace-nowrap"
-            >
-              {[...companies, ...companies].map((company, index) => (
-                <img
-                  key={`${company.id}-${index}`}
-                  src={company.src}
-                  className="h-10 hover:scale-110 transition-transform duration-300 cursor-pointer object-contain"
-                  alt={company.alt}
-                />
-              ))}
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:px-8 lg:py-24">
+          <div className="animate-fade-up space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
+              <Telescope className="h-4 w-4" />
+              Internships, skills and mentoring in one place
             </div>
-          </div>
-        </div>
-      </section>
 
-      {/* Features */}
-      <section className="py-20 bg-muted/30">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="text-center mb-12">
-            <h2 className="font-display text-3xl font-bold text-foreground mb-3">
-              Why {APP_DISPLAY_NAME}?
-            </h2>
-            <p className="text-muted-foreground max-w-xl mx-auto">
-              Powered by AI to make internship discovery, application, and
-              hiring smarter and faster.
+            <h1 className="font-display text-4xl font-bold leading-[1.1] sm:text-5xl xl:text-6xl">
+              Launch your career with{" "}
+              <span className="block min-h-[1.15em]">
+                <RotatingWord
+                  className="gradient-text"
+                  words={["smart matching", "verified skills", "expert mentors"]}
+                />
+              </span>
+            </h1>
+
+            <p className="max-w-xl text-lg text-muted-foreground">
+              Discover internships, close your skill gaps, track every application and learn from mentors — all in
+              one platform.
             </p>
-          </div>
-          <div className="grid md:grid-cols-3 gap-6">
-            {features.map((f, i) => (
-              <div
-                key={i}
-                className="glass-card rounded-xl p-6 hover-lift text-center"
-              >
-                <div className="inline-flex p-3 rounded-xl gradient-primary text-primary-foreground mb-4">
-                  {f.icon}
-                </div>
-                <h3 className="text-lg font-semibold text-foreground mb-2">
-                  {f.title}
-                </h3>
-                <p className="text-sm text-muted-foreground">{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      {/* Stats */}
-      <section className="py-16">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            {stats.map((s, i) => (
-              <div key={i} className="text-center">
-                <p className="text-3xl sm:text-4xl font-bold gradient-text">
-                  {s.value}
+            {/* Search straight into the listings */}
+            <form onSubmit={search} className="max-w-xl" role="search">
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-1.5 shadow-card transition-shadow focus-within:border-primary/40 focus-within:shadow-card-hover">
+                <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search a role, skill or company"
+                  aria-label="Search internships"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                />
+                <Button type="submit" className="gradient-primary border-0 text-primary-foreground">
+                  Search
+                </Button>
+              </div>
+              {popularSkills.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-muted-foreground">Popular:</span>
+                  {popularSkills.map((skill) => (
+                    <Link
+                      key={skill}
+                      to={`/internships?q=${encodeURIComponent(skill)}`}
+                      className="rounded-full border border-border bg-card px-2.5 py-1 font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                    >
+                      {skill}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </form>
+
+            <div className="flex flex-wrap gap-3">
+              <Button asChild size="lg" className="gradient-primary group border-0 px-7 text-primary-foreground">
+                <Link to="/register">
+                  Get started — it's free
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="px-7">
+                <Link to="/internships">Explore internships</Link>
+              </Button>
+            </div>
+          </div>
+
+          {/* Visual with live data cards */}
+          <div className="relative hidden h-[440px] md:block">
+            <div className="group absolute inset-0 overflow-hidden rounded-3xl shadow-2xl ring-1 ring-border/60">
+              <img
+                src="/images/hero-1.png"
+                className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                alt="Students collaborating on laptops"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-foreground/30 via-transparent to-transparent" />
+            </div>
+
+            {newest && (
+              <Link
+                to={`/internships/${newest.id}`}
+                state={{ internship: newest }}
+                className="landing-float absolute bottom-6 left-4 w-64 lg:-left-6 lg:bottom-10 rounded-2xl border border-border/70 bg-card/95 p-4 shadow-card-hover backdrop-blur transition-colors hover:border-primary/40"
+              >
+                <p className="flex items-center gap-2 text-xs font-medium text-accent">
+                  <span className="landing-live-dot h-2 w-2 rounded-full bg-accent" />
+                  Just posted
                 </p>
-                <p className="text-sm text-muted-foreground mt-1">{s.label}</p>
+                <p className="mt-1.5 line-clamp-1 font-semibold text-foreground">{newest.title}</p>
+                <p className="line-clamp-1 text-sm text-muted-foreground">{newest.company}</p>
+                <p className="mt-2 text-sm font-medium text-foreground">{newest.stipend}</p>
+              </Link>
+            )}
+
+            {companies.length > 0 && (
+              <div className="landing-float-delayed absolute right-4 top-6 rounded-2xl lg:-right-4 lg:top-8 border border-border/70 bg-card/95 p-4 shadow-card-hover backdrop-blur">
+                <div className="flex -space-x-2">
+                  {companies.slice(0, 4).map((c) => (
+                    <span
+                      key={c}
+                      title={c}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-primary/10 text-[10px] font-semibold text-primary"
+                    >
+                      {initials(c)}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-2 text-sm font-semibold text-foreground">{formatCount(companies.length)} companies</p>
+                <p className="text-xs text-muted-foreground">hiring interns right now</p>
               </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Live platform numbers ── */}
+      <section className="border-y border-border/60 bg-card">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-y-2 px-4 sm:px-6 lg:grid-cols-4 lg:divide-x lg:divide-border/60 lg:px-8">
+          {statItems.map(({ icon: Icon, value, label }) => (
+            <div key={label} className="group flex items-center gap-4 px-2 py-7 lg:justify-center lg:px-6">
+              <div className="rounded-xl bg-primary/10 p-3 text-primary transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-105">
+                <Icon className="h-5 w-5" />
+              </div>
+              <div>
+                {ready ? (
+                  <p className="font-display text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
+                    <CountUp value={value} format={formatCount} />
+                  </p>
+                ) : (
+                  <div className="h-8 w-16 animate-pulse rounded bg-muted" />
+                )}
+                <p className="whitespace-nowrap text-sm text-muted-foreground">{label}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── How it works ── */}
+      <section className="py-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
+          <div>
+            <Reveal>
+              <p className="text-sm font-semibold uppercase tracking-wide text-primary">How it works</p>
+              <h2 className="mt-2 font-display text-3xl font-bold text-foreground">From first profile to first offer</h2>
+              <p className="mt-3 max-w-lg text-muted-foreground">
+                Three steps, one place — no spreadsheets, no guesswork about what recruiters want.
+              </p>
+            </Reveal>
+            <ol className="relative mt-8 space-y-6 before:absolute before:bottom-6 before:left-6 before:top-6 before:w-px before:bg-gradient-to-b before:from-primary/40 before:to-accent/40">
+              {steps.map(({ icon: Icon, title, desc }, i) => (
+                <Reveal key={title} delay={i * 150}>
+                  <li className="group relative flex gap-4">
+                    <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-card transition-transform duration-300 group-hover:scale-110">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <div className="pt-1">
+                      <p className="text-xs font-semibold text-muted-foreground">Step {i + 1}</p>
+                      <h3 className="font-semibold text-foreground">{title}</h3>
+                      <p className="mt-1 max-w-md text-sm text-muted-foreground">{desc}</p>
+                    </div>
+                  </li>
+                </Reveal>
+              ))}
+            </ol>
+          </div>
+          <Reveal delay={200} className="relative hidden lg:block">
+            <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-primary/10 to-accent/10" />
+            <img
+              src="/images/hero-3.png"
+              alt="A mentor walking students through a career plan"
+              className="aspect-[4/3] w-full rounded-3xl object-cover shadow-xl ring-1 ring-border/60"
+              loading="lazy"
+            />
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ── Hiring now ── */}
+      <section className="bg-muted/30 py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Reveal className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="font-display text-3xl font-bold text-foreground">Hiring now</h2>
+              <p className="mt-2 text-muted-foreground">Fresh internship openings, updated live from the job feed.</p>
+            </div>
+            <Button asChild variant="outline" className="group">
+              <Link to="/internships">
+                View all internships <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </Button>
+          </Reveal>
+
+          {feed === null ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-44 animate-pulse rounded-xl border border-border bg-card" />
+              ))}
+            </div>
+          ) : latest.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">
+              No live openings could be loaded right now. Please check back shortly.
+            </p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {latest.map((job, i) => (
+                <Reveal key={job.id} delay={(i % 3) * 100}>
+                  <Link
+                    to={`/internships/${job.id}`}
+                    state={{ internship: job }}
+                    className="glass-card group flex h-full flex-col rounded-xl p-5 transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-card-hover"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">
+                          {initials(job.company)}
+                        </span>
+                        <p className="truncate text-sm font-medium text-muted-foreground">{job.company}</p>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 -translate-x-1 text-primary opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
+                    </div>
+                    <h3 className="mt-3 line-clamp-2 font-semibold text-foreground group-hover:text-primary">{job.title}</h3>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span className="inline-flex max-w-full items-center gap-1 truncate">
+                        <MapPin className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{job.location}</span>
+                      </span>
+                      <span>{job.duration}</span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {job.skills.slice(0, 4).map((s) => (
+                        <span key={s} className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="mt-auto pt-4 text-sm font-semibold text-foreground">{job.stipend}</p>
+                  </Link>
+                </Reveal>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ── Companies marquee ── */}
+      {companies.length > 0 && (
+        <section className="landing-marquee-group border-y border-border/60 py-12">
+          <p className="mb-6 text-center text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            {formatCount(companies.length)} companies with open internships right now
+          </p>
+          <div className="relative space-y-3 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+            {companyRows.map((row, r) => (
+              <div key={r} className="flex overflow-hidden">
+                <div className={`flex shrink-0 gap-3 pr-3 ${r % 2 === 0 ? "landing-marquee" : "landing-marquee-reverse"}`}>
+                  {/* Rendered twice so the loop is seamless. */}
+                  {[...row, ...row].map((name, i) => (
+                    <span
+                      key={`${name}-${i}`}
+                      aria-hidden={i >= row.length}
+                      className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-card px-3.5 py-1.5 text-sm text-foreground"
+                    >
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[9px] font-semibold text-primary">
+                        {initials(name)}
+                      </span>
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── Features ── */}
+      <section className="py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Reveal className="mb-12 text-center">
+            <h2 className="mb-3 font-display text-3xl font-bold text-foreground">Why {APP_DISPLAY_NAME}?</h2>
+            <p className="mx-auto max-w-xl text-muted-foreground">
+              Built to take you from "where do I start?" to your first offer.
+            </p>
+          </Reveal>
+          <div className="grid gap-6 md:grid-cols-3">
+            {features.map((f, i) => (
+              <Reveal key={f.title} delay={i * 120}>
+                <div className="glass-card group h-full rounded-xl p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover">
+                  <div className="mb-4 inline-flex rounded-xl gradient-primary p-3 text-primary-foreground transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110">
+                    {f.icon}
+                  </div>
+                  <h3 className="mb-2 text-lg font-semibold text-foreground">{f.title}</h3>
+                  <p className="text-sm text-muted-foreground">{f.desc}</p>
+                </div>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
-      {/* --- TRENDING NOW SECTION --- */}
-      <section
-        className="py-20 bg-muted/30 overflow-hidden"
-        onMouseEnter={() => setIsTrendingPaused(true)}
-        onMouseLeave={() => setIsTrendingPaused(false)}
-      >
-        <div className="max-w-7xl mx-auto px-4 relative">
-          <div className="flex items-center justify-between mb-12">
-            <h2 className="flex items-center gap-2 text-3xl font-bold">
-              Trending now
-              <Flame className="h-8 w-8 stroke-[1.5] text-primary" aria-hidden />
-            </h2>
-
-            {/* Manual Controls */}
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => handleManualScroll(trendingRef, "left")}
-                className="rounded-full hover:bg-primary hover:text-white transition-colors"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => handleManualScroll(trendingRef, "right")}
-                className="rounded-full hover:bg-primary hover:text-white transition-colors"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </Button>
-            </div>
-          </div>
-
-          <div className="relative">
-            <div className="absolute left-0 top-0 bottom-0 w-12 bg-gradient-to-r from-muted/30 to-transparent z-10 pointer-events-none" />
-            <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-muted/30 to-transparent z-10 pointer-events-none" />
-
-            <div
-              ref={trendingRef}
-              className="flex gap-6 overflow-x-auto pb-8 no-scrollbar"
-              style={{ scrollBehavior: isTrendingPaused ? "smooth" : "auto" }}
-            >
-              {[...trendingCards, ...trendingCards].map((card, index) => (
-                <div
-                  key={`${card.id}-${index}`}
-                  className={`min-w-[360px] flex-shrink-0 rounded-2xl p-6 shadow-xl transition duration-300 hover:scale-[1.02] ${
-                    card.type === "gradient"
-                      ? "bg-gradient-to-br from-primary to-accent text-primary-foreground"
-                      : card.type === "gradient-reverse"
-                        ? "bg-gradient-to-br from-accent to-primary text-primary-foreground"
-                        : "border border-border bg-card text-foreground shadow-card"
-                  }`}
+      {/* ── Closing CTA ── */}
+      <section className="pb-24">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="gradient-primary landing-gradient-shift relative overflow-hidden rounded-2xl px-8 py-14 text-center text-primary-foreground shadow-xl">
+              <div aria-hidden className="landing-float absolute -left-10 -top-10 h-40 w-40 rounded-full bg-white/10" />
+              <div aria-hidden className="landing-float-delayed absolute -bottom-12 -right-8 h-48 w-48 rounded-full bg-white/10" />
+              <h2 className="relative font-display text-3xl font-bold">Ready to find your internship?</h2>
+              <p className="relative mx-auto mt-3 max-w-xl opacity-90">
+                Create a free account, add your skills, and see which openings fit you best.
+              </p>
+              <div className="relative mt-7 flex flex-wrap justify-center gap-3">
+                <Button asChild size="lg" variant="secondary" className="group">
+                  <Link to="/register">
+                    Create free account
+                    <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
                 >
-                  <h3 className="text-xl font-bold mb-2">{card.title}</h3>
-                  <p
-                    className={`text-sm mb-4 ${card.type === "white" ? "text-muted-foreground" : "opacity-90"}`}
-                  >
-                    {card.desc}
-                  </p>
-                  <Button
-                    variant={card.type === "white" ? "default" : "secondary"}
-                  >
-                    {card.type === "white" ? "Register Now" : "Know More"}
-                  </Button>
-                </div>
-              ))}
+                  <Link to="/login">Sign in</Link>
+                </Button>
+              </div>
             </div>
-          </div>
+          </Reveal>
         </div>
       </section>
 
-      {/* --- TESTIMONIALS SECTION --- */}
-      <section
-        className="py-20 overflow-hidden"
-        onMouseEnter={() => setIsTestimonialPaused(true)}
-        onMouseLeave={() => setIsTestimonialPaused(false)}
-      >
-        <div className="max-w-7xl mx-auto px-4 relative">
-          <h2 className="text-3xl font-bold text-center mb-12">
-            Trusted by Students & Recruiters
-          </h2>
-
-          <div className="relative">
-            <div className="absolute left-0 top-0 bottom-0 w-12 bg-gradient-to-r from-background to-transparent z-10 pointer-events-none" />
-            <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-background to-transparent z-10 pointer-events-none" />
-
-            <div
-              ref={testimonialRef}
-              className="flex gap-6 overflow-x-auto pb-8 no-scrollbar"
-              style={{
-                scrollBehavior: isTestimonialPaused ? "smooth" : "auto",
-              }}
-            >
-              {[...testimonials, ...testimonials].map((t, i) => (
-                <div
-                  key={i}
-                  className="min-w-[320px] flex-shrink-0 glass-card rounded-xl p-6 hover-lift"
-                >
-                  <div className="flex gap-1 mb-3">
-                    {[...Array(5)].map((_, j) => (
-                      <Star
-                        key={j}
-                        className="h-4 w-4 fill-chart-4 text-chart-4"
-                      />
-                    ))}
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    "{t.quote}"
-                  </p>
-                  <div>
-                    <p className="font-semibold text-sm text-foreground">
-                      {t.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{t.role}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+      {/* ── Footer ── */}
+      <footer className="border-t border-border/60 bg-card">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
+          <p>
+            © {new Date().getFullYear()} {APP_DISPLAY_NAME}. Built for students, recruiters and mentors.
+          </p>
+          <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2" aria-label="Footer">
+            {[
+              { to: "/internships", label: "Internships" },
+              { to: "/students", label: "Students" },
+              { to: "/recruiters", label: "Recruiters" },
+              { to: "/mentors", label: "Mentors" },
+              { to: "/about", label: "About" },
+            ].map((l) => (
+              <Link key={l.to} to={l.to} className="transition-colors hover:text-foreground">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
         </div>
-      </section>
+      </footer>
     </div>
   );
 };

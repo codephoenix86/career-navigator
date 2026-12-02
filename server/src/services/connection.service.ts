@@ -56,7 +56,8 @@ class ConnectionService {
           userId: toUserId,
           title: "Friend Request",
           message: `You have a new friend request`,
-          type: "general",
+          type: "friend_request",
+          link: "/student/people/students?tab=requests",
         });
 
         return { status: "pending", message: "Friend request sent" };
@@ -75,7 +76,8 @@ class ConnectionService {
       userId: toUserId,
       title: "Friend Request",
       message: `You have a new friend request`,
-      type: "general",
+      type: "friend_request",
+          link: "/student/people/students?tab=requests",
     });
 
     return { status: "pending", message: "Friend request sent" };
@@ -106,7 +108,8 @@ class ConnectionService {
       userId: conn.fromUser.toString(),
       title: "Friend Request Update",
       message: `Your friend request was ${actionText}`,
-      type: "general",
+      type: "friend_request",
+          link: "/student/people/students?tab=requests",
     });
 
     return {
@@ -430,6 +433,53 @@ class ConnectionService {
         location: from.location ?? null,
         sentAt: c.createdAt.toISOString(),
       };
+    });
+
+    const totalPages = Math.max(1, Math.ceil(total / input.limit));
+    return { items, page: input.page, limit: input.limit, total, totalPages };
+  }
+
+  /** Friend requests the user has sent that are still awaiting a response. */
+  async listSentRequests(userId: string, input: { page: number; limit: number }) {
+    const skip = (input.page - 1) * input.limit;
+    const filter = {
+      fromUser: userId,
+      type: "friend" as ConnectionType,
+      status: "pending" as const,
+    };
+
+    const [total, conns] = await Promise.all([
+      Connection.countDocuments(filter),
+      Connection.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(input.limit)
+        .populate("toUser", "name avatar college branch location")
+        .lean(),
+    ]);
+
+    const items = conns.flatMap((c) => {
+      const to = c.toUser as unknown as {
+        _id: { toString: () => string };
+        name: string;
+        avatar?: string;
+        college?: string;
+        branch?: string;
+        location?: string;
+      } | null;
+      if (!to) return [];
+      return [
+        {
+          connectionId: c._id.toString(),
+          id: to._id.toString(),
+          name: to.name,
+          avatar: to.avatar ?? null,
+          college: to.college ?? null,
+          branch: to.branch ?? null,
+          location: to.location ?? null,
+          sentAt: c.createdAt.toISOString(),
+        },
+      ];
     });
 
     const totalPages = Math.max(1, Math.ceil(total / input.limit));

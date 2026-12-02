@@ -17,12 +17,23 @@ import {
   initiateGoogleAuth,
 } from "../controllers/google-oauth.controller.js";
 import { avatarUpload } from "../config/upload.config.js";
+import { ENV } from "../config/env.js";
 
 const router = Router();
 
 router.post("/register", validate(registerSchema), register);
 router.post("/login", validate(loginSchema), login);
 router.post("/refresh", refreshToken);
+
+// Which sign-in methods are configured (the UI hides unavailable ones).
+router.get("/providers", (_req, res) => {
+  const google =
+    Boolean(ENV.GOOGLE_CLIENT_ID) &&
+    !ENV.GOOGLE_CLIENT_ID.startsWith("disabled") &&
+    Boolean(ENV.GOOGLE_CLIENT_SECRET) &&
+    !ENV.GOOGLE_CLIENT_SECRET.startsWith("disabled");
+  res.json({ success: true, message: "OK", data: { password: true, google } });
+});
 
 // Google OAuth2.0
 router.get("/google", initiateGoogleAuth);

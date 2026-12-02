@@ -142,12 +142,21 @@ class NotificationService {
   /**
    * Get notifications for a user with pagination
    */
-  async getByUserId(userId: string, page = 1, limit = 20, unreadOnly = false) {
+  async getByUserId(
+    userId: string,
+    page = 1,
+    limit = 20,
+    unreadOnly = false,
+    types?: readonly string[],
+  ) {
     const skip = (page - 1) * limit;
     const filter: Record<string, unknown> = { userId };
 
     if (unreadOnly) {
       filter["read"] = false;
+    }
+    if (types && types.length > 0) {
+      filter["type"] = { $in: types };
     }
 
     const [notifications, total, unreadCount] = await Promise.all([

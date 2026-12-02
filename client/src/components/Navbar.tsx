@@ -46,25 +46,26 @@ const Navbar = () => {
       )}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link to="/" className="flex items-center gap-2">
-          <div className="rounded-lg gradient-primary p-1.5">
+        <Link to="/" className="group flex shrink-0 items-center gap-2">
+          <div className="rounded-lg gradient-primary p-1.5 transition-transform duration-300 group-hover:rotate-12">
             <Compass className={`${appIconMd()} text-primary-foreground`} />
           </div>
-          <span className="font-display text-lg font-bold text-foreground">
+          <span className="whitespace-nowrap font-display text-lg font-bold text-foreground">
             {APP_DISPLAY_NAME}
           </span>
         </Link>
 
-        <div className="hidden items-center gap-8 md:flex">
+        <div className="hidden items-center gap-6 lg:flex xl:gap-8">
           {links.map((l) => (
             <Link
               key={l.to}
               to={l.to}
               className={cn(
-                "text-sm font-medium transition-colors",
+                "relative py-1 text-sm font-medium transition-colors",
+                "after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-primary after:transition-transform after:duration-300",
                 location.pathname === l.to
-                  ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "text-primary after:scale-x-100"
+                  : "text-muted-foreground after:scale-x-0 hover:text-foreground hover:after:scale-x-100",
               )}
             >
               {l.label}
@@ -72,7 +73,7 @@ const Navbar = () => {
           ))}
         </div>
 
-        <div className="hidden items-center gap-2 md:flex md:gap-3">
+        <div className="hidden items-center gap-2 lg:flex lg:gap-3">
           <NotificationBell />
 
           {isAuthenticated && user ? (
@@ -98,7 +99,7 @@ const Navbar = () => {
           )}
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           <NotificationBell />
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>

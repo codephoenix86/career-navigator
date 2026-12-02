@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { User, Mail, Lock, Loader2 } from "lucide-react";
+import { User, Mail, Lock, Loader2, Eye, EyeOff, Check, Circle } from "lucide-react";
 import RoleSelector from "./RoleSelector";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -24,6 +24,16 @@ const RegisterForm = ({ onRoleChange }: RegisterFormProps) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Mirrors the server rules so users see what is missing before submitting.
+  const passwordRules = [
+    { label: "At least 8 characters", ok: password.length >= 8 },
+    { label: "One uppercase letter", ok: /[A-Z]/.test(password) },
+    { label: "One lowercase letter", ok: /[a-z]/.test(password) },
+    { label: "One number", ok: /\d/.test(password) },
+  ];
+  const passwordValid = passwordRules.every((r) => r.ok);
 
   const handleRoleChange = (newRole: UserRole) => {
     setRole(newRole);
@@ -52,10 +62,11 @@ const RegisterForm = ({ onRoleChange }: RegisterFormProps) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!passwordValid) return;
     setIsLoading(true);
 
     try {
-      await register({ name, email, password, role });
+      await register({ name: name.trim(), email: email.trim().toLowerCase(), password, role });
 
       toast({
         title: "Account Created! 🎉",
@@ -73,12 +84,10 @@ const RegisterForm = ({ onRoleChange }: RegisterFormProps) => {
 
       if (serverErrors) {
         // Show validation errors
-        const errorMessages = Object.entries(serverErrors)
-          .map(([field, msgs]) => `${field}: ${msgs.join(", ")}`)
-          .join("\n");
+        const errorMessages = Object.values(serverErrors).flat().join(" ");
 
         toast({
-          title: "Validation Error",
+          title: "Please check your details",
           description: errorMessages,
           variant: "destructive",
         });
@@ -144,25 +153,43 @@ const RegisterForm = ({ onRoleChange }: RegisterFormProps) => {
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               id="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              aria-describedby="password-rules"
               placeholder="••••••••"
-              className="pl-10"
+              className="pl-10 pr-10"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               disabled={isLoading}
               required
               minLength={8}
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            Min 8 characters, 1 uppercase, 1 lowercase, 1 number
-          </p>
+          <ul id="password-rules" className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+            {passwordRules.map((rule) => (
+              <li
+                key={rule.label}
+                className={`flex items-center gap-1.5 text-xs ${rule.ok ? "text-accent" : "text-muted-foreground"}`}
+              >
+                {rule.ok ? <Check className="h-3.5 w-3.5" /> : <Circle className="h-3 w-3" />}
+                {rule.label}
+              </li>
+            ))}
+          </ul>
         </div>
 
         <Button
           type="submit"
           className="w-full gradient-primary text-primary-foreground border-0"
-          disabled={isLoading}
+          disabled={isLoading || !passwordValid}
         >
           {isLoading ? (
             <>

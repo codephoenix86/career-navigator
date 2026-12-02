@@ -43,9 +43,41 @@ export const parseResumeBodySchema = z.object({
   fileUrl: z.string().url(),
 });
 
+/** Body for POST /jobs/:jobId/save. The snapshot is required for scraped listings. */
+export const saveJobBodySchema = z.object({
+  snapshot: z
+    .object({
+      title: z.string().trim().min(1).max(300),
+      company: z.string().trim().min(1).max(300),
+      location: z.string().trim().max(300).default(""),
+      type: z.string().trim().max(50).default(""),
+      duration: z.string().trim().max(100).default(""),
+      stipend: z.string().trim().max(100).default(""),
+      skills: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
+      postedDate: z.string().trim().max(100).default(""),
+      applyUrl: z.string().trim().url().max(1000).nullable().default(null),
+      description: z.string().trim().max(2000).nullable().default(null),
+    })
+    .optional(),
+});
+
+export const withdrawApplicationBodySchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
 export const catalogCourseListQuerySchema = z.object({
   keyword: z.string().optional(),
   category: z.string().optional(),
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
+});
+
+export const startAssessmentBodySchema = z.object({
+  topic: z.string().trim().min(1).max(40),
+  count: z.coerce.number().int().min(1).max(50).optional(),
+  durationMinutes: z.coerce.number().int().min(1).max(180).optional(),
+});
+
+export const submitAssessmentBodySchema = z.object({
+  answers: z.array(z.number().int().min(0).max(10).nullable()).max(50),
 });

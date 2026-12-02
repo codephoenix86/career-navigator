@@ -14,6 +14,8 @@ export interface InternshipJob {
   matchScore?: number;
   applyUrl?: string;
   source?: string;
+  description?: string;
+  requirements?: string[];
 }
 
 interface JobsResponse {
@@ -45,22 +47,4 @@ export const jobService = {
     };
   },
 
-  getRecommended: async () => {
-    const result = await jobService.getJobs({ limit: 20 });
-    return {
-      data: result.data
-        .filter((job) => (job.matchScore ?? 0) >= 80)
-        .slice(0, 6),
-      sourceWarnings: result.sourceWarnings,
-    };
-  },
-
-  getJobById: async (id: string) => {
-    const result = await jobService.getJobs({ limit: 100 });
-    return { data: result.data.find((job) => job.id === id) ?? null };
-  },
-
-  postJob: async (_data: unknown) => {
-    return { data: { id: "new-job" } };
-  },
 };

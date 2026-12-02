@@ -23,7 +23,7 @@ export interface RoadmapTask {
 }
 
 export interface RecommendedCourse {
-  id: number;
+  id: string;
   title: string;
   provider: string;
   duration: string;
@@ -33,7 +33,7 @@ export interface RecommendedCourse {
 }
 
 export interface Notification {
-  id: number;
+  id: string;
   message: string;
   time: string;
   read: boolean;

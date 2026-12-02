@@ -1,4 +1,5 @@
 import { User } from "../models/user.model.js";
+import { ProfileView } from "../models/profile-view.model.js";
 
 export type PublicStudentCard = {
   id: string;
@@ -10,6 +11,8 @@ export type PublicStudentCard = {
   bio?: string;
   experienceSummary?: string;
   studentSkills: string[];
+  /** Skill names proven via platform assessments. */
+  verifiedSkills: string[];
   studentProjects: string[];
   achievements: string[];
   codingProfiles?: {
@@ -102,6 +105,7 @@ class PublicStudentsService {
             "bio",
             "experienceSummary",
             "studentSkills",
+            "verifiedSkills",
             "studentProjects",
             "achievements",
             "codingProfiles",
@@ -117,6 +121,7 @@ class PublicStudentsService {
         id: u._id.toString(),
         name: u.name,
         studentSkills: u.studentSkills ?? [],
+        verifiedSkills: (u.verifiedSkills ?? []).map((v) => v.skill),
         studentProjects: u.studentProjects ?? [],
         achievements: u.achievements ?? [],
         profileCompletion: u.profileCompletion ?? 0,
@@ -167,6 +172,7 @@ class PublicStudentsService {
           "bio",
           "experienceSummary",
           "studentSkills",
+          "verifiedSkills",
           "studentProjects",
           "achievements",
           "codingProfiles",
@@ -182,6 +188,7 @@ class PublicStudentsService {
       id: doc._id.toString(),
       name: doc.name,
       studentSkills: doc.studentSkills ?? [],
+      verifiedSkills: (doc.verifiedSkills ?? []).map((v) => v.skill),
       studentProjects: doc.studentProjects ?? [],
       achievements: doc.achievements ?? [],
       profileCompletion: doc.profileCompletion ?? 0,
@@ -210,6 +217,28 @@ class PublicStudentsService {
     }
 
     return { student: out };
+  }
+
+  /**
+   * Record that a signed-in user viewed a student's profile. Counted at most once
+   * per viewer per UTC day; students viewing their own profile are ignored.
+   */
+  async recordProfileView(
+    studentId: string,
+    viewer: { userId: string; role: "student" | "mentor" | "recruiter" },
+  ): Promise<void> {
+    if (viewer.userId === studentId) return;
+
+    const day = new Date().toISOString().slice(0, 10);
+    const result = await ProfileView.updateOne(
+      { studentId, viewerId: viewer.userId, day },
+      { $setOnInsert: { viewerRole: viewer.role } },
+      { upsert: true },
+    );
+
+    if (result.upsertedCount > 0) {
+      await User.updateOne({ _id: studentId, role: "student" }, { $inc: { profileViews: 1 } });
+    }
   }
 }
 

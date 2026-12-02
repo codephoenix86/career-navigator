@@ -11,12 +11,16 @@ export const RECRUITER_APPLICATION_STATUSES = [
 export type RecruiterApplicationStatus =
   (typeof RECRUITER_APPLICATION_STATUSES)[number];
 
-const toRecruiter: Record<ApplicationStatus, RecruiterApplicationStatus> = {
+/** Withdrawn is set only by students and is hidden from recruiter lists. */
+export type RecruiterVisibleStatus = RecruiterApplicationStatus | "Withdrawn";
+
+const toRecruiter: Record<ApplicationStatus, RecruiterVisibleStatus> = {
   Applied: "Pending",
   Screening: "Shortlisted",
   Interview: "Interview",
   Offer: "Accepted",
   Rejected: "Rejected",
+  Withdrawn: "Withdrawn",
 };
 
 const toDb: Record<RecruiterApplicationStatus, ApplicationStatus> = {
@@ -29,7 +33,7 @@ const toDb: Record<RecruiterApplicationStatus, ApplicationStatus> = {
 
 export function applicationStatusToRecruiter(
   s: ApplicationStatus,
-): RecruiterApplicationStatus {
+): RecruiterVisibleStatus {
   return toRecruiter[s];
 }
 

@@ -5,6 +5,8 @@ import { Menu } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import NotificationBell from "@/components/NotificationBell";
+import AccountMenu from "@/components/AccountMenu";
 import AppShellSidebar from "@/components/AppShellSidebar";
 import { findBestNavMatch } from "@/lib/nav-active";
 import type { AppShellNavSection, AppShellRole } from "@/types/shell.types";
@@ -131,9 +133,11 @@ const AppShell = ({
                 })()}
               </div>
             </div>
-            {headerRight ? (
-              <div className="flex items-center gap-2 shrink-0">{headerRight}</div>
-            ) : null}
+            <div className="flex items-center gap-2 shrink-0">
+              {headerRight}
+              <NotificationBell />
+              <AccountMenu />
+            </div>
           </div>
         </header>
         <main className="flex-1 p-4 sm:p-6 motion-page">{children}</main>

@@ -27,10 +27,33 @@ export interface PlatformCourseCard {
 export interface PlatformCourseModule {
   id?: string;
   title: string;
+  description: string;
   duration: string;
-  contentType: string;
+  contentType: "video" | "pdf" | "notes" | "link";
+  /** Null when locked (not enrolled and not a free preview) or when there is no file/link. */
+  contentUrl: string | null;
+  locked: boolean;
+  completed: boolean;
   isFree: boolean;
   order: number;
+}
+
+export interface CourseEnrollmentState {
+  id: string;
+  progress: number;
+  completedModules: number;
+  totalModules: number;
+  status: "active" | "completed" | string;
+  completedAt: string | null;
+}
+
+export interface ModuleCompletionResult {
+  moduleId: string;
+  completed: boolean;
+  progress: number;
+  completedModules: number;
+  totalModules: number;
+  status: string;
 }
 
 export interface PlatformCourseDetail {
@@ -66,8 +89,12 @@ export interface PlatformEnrollmentRow {
   skills: string[];
   thumbnailUrl: string | null;
   progress: number;
+  completedModules: number;
+  totalModules: number;
+  nextModuleTitle: string | null;
   status: string;
   enrolledAt: string;
+  lastAccessedAt: string | null;
 }
 
 export const studentCoursesService = {
@@ -105,13 +132,13 @@ export const studentCoursesService = {
   ): Promise<{
     course: PlatformCourseDetail;
     enrolled: boolean;
-    enrollment: { id: string; progress: number; status: string } | null;
+    enrollment: CourseEnrollmentState | null;
   }> => {
     const { data } = await api.get<
       ApiEnvelope<{
         course: PlatformCourseDetail;
         enrolled: boolean;
-        enrollment: { id: string; progress: number; status: string } | null;
+        enrollment: CourseEnrollmentState | null;
       }>
     >(`/student/catalog/courses/${courseId}`);
     return data.data;
@@ -121,6 +148,18 @@ export const studentCoursesService = {
     const { data } = await api.post<ApiEnvelope<{ enrollmentId: string }>>(
       `/student/catalog/courses/${courseId}/enroll`,
     );
+    return data.data;
+  },
+
+  setModuleCompletion: async (
+    courseId: string,
+    moduleId: string,
+    completed: boolean,
+  ): Promise<ModuleCompletionResult> => {
+    const url = `/student/catalog/courses/${courseId}/modules/${moduleId}/complete`;
+    const { data } = completed
+      ? await api.post<ApiEnvelope<ModuleCompletionResult>>(url)
+      : await api.delete<ApiEnvelope<ModuleCompletionResult>>(url);
     return data.data;
   },
 

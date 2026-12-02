@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import InternshipCard from "@/components/InternshipCard";
 import EmptyState from "@/components/EmptyState";
@@ -22,7 +23,9 @@ import { enrolledSkillsFromRows, jobHasEnrolledSkillOverlap } from "@/lib/skill-
 const Internships = () => {
   const { toast } = useToast();
   const { user } = useAuth();
-  const [keyword, setKeyword] = useState("");
+  const [searchParams] = useSearchParams();
+  // Pre-fill from links such as the landing-page search (/internships?q=react).
+  const [keyword, setKeyword] = useState(() => searchParams.get("q") ?? "");
   const [sortBy, setSortBy] = useState("newest");
   const [locationFilter, setLocationFilter] = useState("all");
   const [internships, setInternships] = useState<CombinedInternship[]>([]);

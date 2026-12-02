@@ -2,6 +2,7 @@ import {
   Gauge,
   ScanSearch,
   Compass,
+  Bookmark,
   ListTodo,
   ScrollText,
   Layers2,
@@ -14,6 +15,7 @@ import {
   Presentation,
   ContactRound,
   Wrench,
+  Bell,
 } from "lucide-react";
 import type { AppShellNavSection } from "@/types/shell.types";
 import { appIconNav } from "@/lib/app-icon-class";
@@ -39,6 +41,11 @@ export const STUDENT_SIDEBAR_SECTIONS: AppShellNavSection[] = [
         to: "/student/recommended",
         label: "Recommended",
         icon: <Compass className={ic()} />,
+      },
+      {
+        to: "/student/saved",
+        label: "Saved",
+        icon: <Bookmark className={ic()} />,
       },
     ],
   },
@@ -119,6 +126,11 @@ export const STUDENT_SIDEBAR_SECTIONS: AppShellNavSection[] = [
         to: "/student/profile",
         label: "Profile",
         icon: <ContactRound className={ic()} />,
+      },
+      {
+        to: "/student/notifications",
+        label: "Notifications",
+        icon: <Bell className={ic()} />,
       },
       {
         to: "/student/settings",

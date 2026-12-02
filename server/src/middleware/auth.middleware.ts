@@ -72,3 +72,28 @@ export const authorize = (
     next();
   };
 };
+
+/**
+ * Like `authenticate`, but never rejects: attaches `req.user` when a valid token
+ * is present and otherwise continues anonymously. For public routes that behave
+ * slightly differently for signed-in users (e.g. counting profile views).
+ */
+export const optionalAuthenticate = (
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): void => {
+  try {
+    const authHeader = req.headers["authorization"];
+    const token = authHeader?.startsWith("Bearer ")
+      ? authHeader.slice(7)
+      : (req.cookies?.["accessToken"] as string | undefined);
+    if (token) {
+      const decoded = verifyAccessToken(token);
+      req.user = { userId: decoded.userId, email: decoded.email, role: decoded.role };
+    }
+  } catch {
+    // Invalid/expired token on a public route: treat as anonymous.
+  }
+  next();
+};

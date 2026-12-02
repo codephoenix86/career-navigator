@@ -101,6 +101,33 @@ export const unenrollCatalogCourse = async (
   }
 };
 
+/** POST marks a module complete; DELETE marks it incomplete (STU-16). */
+export const setModuleCompletion = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const courseId = routeParam(req.params["courseId"]);
+    const moduleId = routeParam(req.params["moduleId"]);
+    if (!courseId || !moduleId) {
+      sendError(res, 400, "Course and module IDs are required");
+      return;
+    }
+    const completed = req.method !== "DELETE";
+    const data = await studentCourseService.setModuleCompletion(
+      req.user!.userId,
+      courseId,
+      moduleId,
+      completed,
+    );
+    sendSuccess(res, 200, completed ? "Module completed" : "Module marked incomplete", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to update module progress");
+  }
+};
+
 export const listMyEnrollments = async (
   req: Request,
   res: Response,

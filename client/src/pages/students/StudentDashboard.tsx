@@ -5,6 +5,7 @@ import { STUDENT_SIDEBAR_SECTIONS } from "@/constants/student.sidebar";
 import DashboardHome from "./DashboardHome";
 import SearchInternships from "./SearchInternships";
 import RecommendedInternships from "./RecommendedInternships";
+import SavedInternships from "./SavedInternships";
 import ResumePage from "./ResumePage";
 import SkillEvaluation from "./SkillEvaluation";
 import SkillRoadmap from "./SkillRoadmap";
@@ -18,6 +19,7 @@ import DashboardMentors from "./DashboardMentors";
 import CourseCatalog from "./CourseCatalog";
 import CourseDetail from "./CourseDetail";
 import MyEnrollments from "./MyEnrollments";
+import NotificationsPage from "./NotificationsPage";
 
 const StudentDashboard = () => {
   return (
@@ -57,6 +59,19 @@ const StudentDashboard = () => {
             title="Recommended"
           >
             <RecommendedInternships />
+          </DashboardLayout>
+        }
+      />
+
+      <Route
+        path="/saved"
+        element={
+          <DashboardLayout
+            sections={STUDENT_SIDEBAR_SECTIONS}
+            role="student"
+            title="Saved internships"
+          >
+            <SavedInternships />
           </DashboardLayout>
         }
       />
@@ -201,6 +216,19 @@ const StudentDashboard = () => {
             title="Mentors"
           >
             <DashboardMentors />
+          </DashboardLayout>
+        }
+      />
+
+      <Route
+        path="/notifications"
+        element={
+          <DashboardLayout
+            sections={STUDENT_SIDEBAR_SECTIONS}
+            role="student"
+            title="Notifications"
+          >
+            <NotificationsPage />
           </DashboardLayout>
         }
       />

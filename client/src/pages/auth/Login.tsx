@@ -1,23 +1,16 @@
-import { Link, Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { UserPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import AuthLogo from "@/components/auth/AuthLogo";
 import AuthBrandPanel from "@/components/auth/AuthBrandPanel";
-import AuthDivider from "@/components/auth/AuthDivider";
-import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
+import AuthAlternatives from "@/components/auth/AuthAlternatives";
+import SignedInNotice from "@/components/auth/SignedInNotice";
 import LoginForm from "@/components/auth/LoginForm";
 import { useAuth } from "@/contexts/AuthContext";
 
 const Login = () => {
   const { isAuthenticated, user, isLoading } = useAuth();
-
-  // If already logged in, redirect to dashboard
-  if (!isLoading && isAuthenticated && user) {
-    const roleRedirect: Record<string, string> = {
-      student: "/student",
-      mentor: "/mentor",
-      recruiter: "/recruiter",
-    };
-    return <Navigate to={roleRedirect[user.role] || "/student"} replace />;
-  }
+  const signedIn = !isLoading && isAuthenticated && Boolean(user);
 
   return (
     <div className="min-h-screen flex">
@@ -27,33 +20,43 @@ const Login = () => {
           <AuthLogo />
 
           <h1 className="font-display text-2xl font-bold text-foreground mb-1">
-            Welcome back
+            {signedIn ? "Already signed in" : "Welcome back"}
           </h1>
-          <p className="text-muted-foreground mb-6">Sign in to your account</p>
-
-          <LoginForm />
-
-          <AuthDivider />
-
-          {/* No role needed for login — existing user already has role */}
-          <GoogleAuthButton />
-
-          <p className="text-center text-sm text-muted-foreground mt-6">
-            Don't have an account?{" "}
-            <Link
-              to="/register"
-              className="text-primary font-medium hover:underline"
-            >
-              Sign up
-            </Link>
+          <p className="text-muted-foreground mb-6">
+            {signedIn ? "Continue, or log out to use a different account." : "Sign in to your account"}
           </p>
+
+          {signedIn ? (
+            <SignedInNotice purpose="login" />
+          ) : (
+            <>
+              <LoginForm />
+              <AuthAlternatives />
+
+              {/* Clear path for first-time visitors */}
+              <div className="mt-8">
+                <div className="relative mb-4 text-center">
+                  <span className="absolute inset-x-0 top-1/2 h-px bg-border" aria-hidden />
+                  <span className="relative bg-background px-3 text-sm text-muted-foreground">
+                    New to Career Navigator?
+                  </span>
+                </div>
+                <Button asChild variant="outline" className="w-full">
+                  <Link to="/register">
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    Create your account
+                  </Link>
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
       {/* Right — Branding */}
       <AuthBrandPanel
         title="Start Your Career Journey"
-        description="AI-powered internship matching, skill assessment, and real-time application tracking."
+        description="Internship matching, skill assessments, and real-time application tracking."
       />
     </div>
   );

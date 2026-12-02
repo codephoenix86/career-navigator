@@ -291,7 +291,7 @@ const SkillRoadmap = () => {
           Recommended Courses
         </h3>
         <p className="text-xs text-muted-foreground mb-3">
-          Based on your selected interest fields.
+          Courses on Career Navigator that teach the key skills for your selected fields.
         </p>
         <div className="grid sm:grid-cols-2 gap-3">
           {courses.map((course) => (
@@ -299,7 +299,9 @@ const SkillRoadmap = () => {
           ))}
 
           {courses.length === 0 && (
-            <p className="text-sm text-muted-foreground">No courses available right now.</p>
+            <p className="text-sm text-muted-foreground">
+              No published courses cover these fields yet. Try another field or browse the full catalog.
+            </p>
           )}
         </div>
       </div>

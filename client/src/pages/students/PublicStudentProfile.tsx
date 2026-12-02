@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import SkillList from "@/components/SkillList";
 import { useNavigate, useParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
@@ -171,14 +172,8 @@ const PublicStudentProfile = () => {
                   <CardTitle className="text-base">Skills</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {asCleanList(student.studentSkills).length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {asCleanList(student.studentSkills).map((skill) => (
-                        <Badge key={skill} variant="secondary">
-                          {skill}
-                        </Badge>
-                      ))}
-                    </div>
+                  {asCleanList(student.studentSkills).length > 0 || (student.verifiedSkills?.length ?? 0) > 0 ? (
+                    <SkillList skills={asCleanList(student.studentSkills)} verified={student.verifiedSkills} />
                   ) : (
                     <p className="text-sm text-muted-foreground">No skills shared.</p>
                   )}

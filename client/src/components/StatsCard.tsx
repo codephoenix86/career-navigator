@@ -9,13 +9,15 @@ interface StatsCardProps {
 }
 
 const StatsCard = ({ title, value, icon, trend, className }: StatsCardProps) => (
-  <div className={cn("glass-card rounded-lg p-5 hover-lift", className)}>
-    <div className="flex items-center justify-between mb-2">
-      <span className="text-sm text-muted-foreground">{title}</span>
-      <div className="p-2 rounded-lg bg-primary/10 text-primary">{icon}</div>
+  <div className={cn("glass-card rounded-xl p-5", className)}>
+    <div className="flex items-center justify-between">
+      <span className="text-sm font-medium text-muted-foreground">{title}</span>
+      <div className="rounded-lg bg-primary/10 p-2 text-primary">{icon}</div>
     </div>
-    <p className="text-2xl font-bold text-foreground">{value}</p>
-    {trend && <p className="text-xs text-accent mt-1">{trend}</p>}
+    <p className="mt-2 font-display text-3xl font-semibold tabular-nums tracking-tight text-foreground">
+      {value}
+    </p>
+    {trend && <p className="mt-1 text-xs text-muted-foreground">{trend}</p>}
   </div>
 );
 

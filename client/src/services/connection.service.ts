@@ -108,6 +108,13 @@ export const connectionService = {
     return data.data;
   },
 
+  listSentRequests: async (params?: { page?: number; limit?: number }) => {
+    const { data } = await api.get<
+      ApiEnvelope<PaginatedResponse<PendingRequestItem>>
+    >("/connections/friends/sent", { params });
+    return data.data;
+  },
+
   getBulkFriendStatuses: async (ids: string[]): Promise<FriendStatusMap> => {
     if (ids.length === 0) return {};
     const { data } = await api.get<ApiEnvelope<FriendStatusMap>>(

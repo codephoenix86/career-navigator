@@ -5,25 +5,11 @@ import type { InternshipJob } from "@/services/jobService";
 import { studentProfileService } from "@/services/studentProfile.service";
 import { studentCoursesService } from "@/services/studentCourses.service";
 import { combinedInternshipsService } from "@/services/combinedInternships.service";
-import { enrolledSkillsFromRows, jobHasEnrolledSkillOverlap } from "@/lib/skill-overlap";
-
-const normalize = (value: string): string => value.trim().toLowerCase();
-
-const computeMatchScore = (
-  internship: InternshipJob,
-  profileSkills: string[],
-): number => {
-  if (profileSkills.length === 0) return 0;
-
-  const internshipText = `${internship.title} ${internship.skills.join(" ")}`.toLowerCase();
-  const matched = profileSkills.filter((skill) => internshipText.includes(normalize(skill)));
-
-  if (matched.length === 0) {
-    return 0;
-  }
-
-  return Math.min(100, Math.round((matched.length / profileSkills.length) * 100));
-};
+import {
+  computeSkillMatch,
+  enrolledSkillsFromRows,
+  jobHasEnrolledSkillOverlap,
+} from "@/lib/skill-overlap";
 
 const RecommendedInternships = () => {
   const [recommended, setRecommended] = useState<InternshipJob[]>([]);
@@ -42,12 +28,13 @@ const RecommendedInternships = () => {
 
         setEnrolledSkillSet(enrolledSkillsFromRows(enrollRows.map((r) => r.skills)));
 
-        const profileSkills = profile.studentSkills.map(normalize).filter(Boolean);
+        const profileSkills = profile.studentSkills;
 
+        // Only recommend jobs with at least one matching required skill.
         const scored = combined.items
           .map((internship) => ({
             ...internship,
-            matchScore: computeMatchScore(internship, profileSkills),
+            matchScore: computeSkillMatch(profileSkills, internship.skills).score,
           }))
           .filter((internship) => (internship.matchScore ?? 0) > 0)
           .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0))

@@ -1,6 +1,7 @@
 import { MapPin, Clock, Users, Building2, Calendar, Link2 } from "lucide-react";
 import SkillTag from "./SkillTag";
 import MatchScoreBadge from "./MatchScoreBadge";
+import SaveJobButton from "./SaveJobButton";
 import { Button } from "./ui/button";
 import { Link } from "react-router-dom";
 import { Avatar, AvatarFallback } from "./ui/avatar";
@@ -116,7 +117,10 @@ const InternshipCard = ({
                 <span className="truncate">{company}</span>
               </div>
             </div>
-            {matchScore ? <MatchScoreBadge score={matchScore} size="sm" /> : null}
+            <div className="flex items-center gap-2">
+              {matchScore ? <MatchScoreBadge score={matchScore} size="sm" /> : null}
+              <SaveJobButton job={state.internship} />
+            </div>
           </div>
         </div>
       </div>
@@ -146,7 +150,9 @@ const InternshipCard = ({
         </span>
         <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
           <Calendar className="h-3.5 w-3.5" />
-          Posted {postedDate}
+          {/^(posted|recently|today|just)/i.test(postedDate.trim())
+            ? postedDate.charAt(0).toUpperCase() + postedDate.slice(1)
+            : `Posted ${postedDate}`}
         </span>
       </div>
 

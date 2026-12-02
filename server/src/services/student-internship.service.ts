@@ -1,7 +1,7 @@
+import { isValidObjectId, Types } from "mongoose";
 import { Job, type IJob } from "../models/job.model.js";
 import { Application } from "../models/application.model.js";
 import { User } from "../models/user.model.js";
-import { INTERNSHIP_SEEDS } from "../data/internship-seeds.js";
 import { formatRelativeTime } from "../utils/time.utils.js";
 import { computeMatchScore } from "../utils/match-score.utils.js";
 import { AppError } from "./auth.service.js";
@@ -12,6 +12,9 @@ export interface JobListFilters {
   skills?: string[];
   sort?: "newest" | "match";
 }
+
+/** Minimum score for a job to count as "recommended". */
+const RECOMMENDED_MIN_SCORE = 50;
 
 function toCard(
   job: IJob & { createdAt: Date },
@@ -35,41 +38,48 @@ function toCard(
   };
 }
 
+const escapeRegex = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 class StudentInternshipService {
-  async ensureSeededJobs(): Promise<void> {
-    const count = await Job.countDocuments();
-    if (count > 0) return;
-    await Job.insertMany(
-      INTERNSHIP_SEEDS.map((j) => ({
-        ...j,
-        recruiterId: null,
-        isActive: true,
-      })),
-    );
+  /** Applicant counts for many jobs in a single aggregation (avoids N+1 queries). */
+  private async applicantCounts(jobIds: Types.ObjectId[]): Promise<Map<string, number>> {
+    if (jobIds.length === 0) return new Map();
+    const rows = await Application.aggregate<{ _id: Types.ObjectId; count: number }>([
+      { $match: { jobId: { $in: jobIds } } },
+      { $group: { _id: "$jobId", count: { $sum: 1 } } },
+    ]);
+    return new Map(rows.map((r) => [r._id.toString(), r.count]));
   }
 
-  private async applicantCount(jobId: string): Promise<number> {
-    return Application.countDocuments({ jobId });
+  private async studentSkills(studentId: string): Promise<string[]> {
+    const user = await User.findById(studentId).select("studentSkills").lean();
+    return user?.studentSkills ?? [];
+  }
+
+  /** Active DB job by id, or 404 — never a CastError for scraped slugs. */
+  private async findActiveJob(jobId: string) {
+    if (!isValidObjectId(jobId)) {
+      throw new AppError(404, "Internship not found");
+    }
+    const job = await Job.findOne({ _id: jobId, isActive: true }).lean();
+    if (!job) {
+      throw new AppError(404, "Internship not found");
+    }
+    return job as IJob & { createdAt: Date };
   }
 
   async listJobs(studentId: string, filters: JobListFilters = {}) {
-    await this.ensureSeededJobs();
-
-    const user = await User.findById(studentId).select("studentSkills").lean();
-    const studentSkills = user?.studentSkills ?? [];
+    const studentSkills = await this.studentSkills(studentId);
 
     const q: Record<string, unknown> = { isActive: true };
 
     if (filters.location && filters.location !== "all") {
-      q.location = new RegExp(
-        filters.location.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        "i",
-      );
+      q.location = new RegExp(escapeRegex(filters.location), "i");
     }
 
     if (filters.keyword?.trim()) {
-      const kw = filters.keyword.trim();
-      const re = new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      const re = new RegExp(escapeRegex(filters.keyword.trim()), "i");
       q.$or = [{ title: re }, { company: re }, { skills: re }];
     }
 
@@ -77,21 +87,17 @@ class StudentInternshipService {
       q.skills = { $in: filters.skills };
     }
 
-    let jobs = await Job.find(q).sort({ createdAt: -1 }).lean();
+    const jobs = (await Job.find(q).sort({ createdAt: -1 }).lean()) as Array<
+      IJob & { createdAt: Date }
+    >;
+    const counts = await this.applicantCounts(jobs.map((j) => j._id));
 
-    const withScores = await Promise.all(
-      jobs.map(async (job) => {
-        const score = computeMatchScore(studentSkills, job.skills);
-        const applicants = await this.applicantCount(job._id.toString());
-        return {
-          job: job as IJob & { createdAt: Date },
-          matchScore: score,
-          applicants,
-        };
-      }),
-    );
+    let rows = jobs.map((job) => ({
+      job,
+      matchScore: computeMatchScore(studentSkills, job.skills),
+      applicants: counts.get(job._id.toString()) ?? 0,
+    }));
 
-    let rows = withScores;
     if (filters.sort === "match") {
       rows = [...rows].sort((a, b) => b.matchScore - a.matchScore);
     }
@@ -106,42 +112,27 @@ class StudentInternshipService {
   async getRecommended(studentId: string) {
     const { jobs } = await this.listJobs(studentId, { sort: "match" });
     return {
-      jobs: jobs.filter((j) => j.matchScore >= 80),
+      jobs: jobs.filter((j) => j.matchScore >= RECOMMENDED_MIN_SCORE),
     };
   }
 
   async getJobById(studentId: string, jobId: string) {
-    await this.ensureSeededJobs();
-
-    const user = await User.findById(studentId).select("studentSkills").lean();
-    const studentSkills = user?.studentSkills ?? [];
-
-    const job = await Job.findOne({ _id: jobId, isActive: true }).lean();
-    if (!job) {
-      throw new AppError(404, "Internship not found");
-    }
-
-    const applicants = await this.applicantCount(jobId);
-    const matchScore = computeMatchScore(studentSkills, job.skills);
+    const [job, studentSkills] = await Promise.all([
+      this.findActiveJob(jobId),
+      this.studentSkills(studentId),
+    ]);
+    const applicants = await Application.countDocuments({ jobId: job._id });
 
     return {
-      job: toCard(job as IJob & { createdAt: Date }, applicants, matchScore),
+      job: toCard(job, applicants, computeMatchScore(studentSkills, job.skills)),
     };
   }
 
   async getMatchScore(studentId: string, jobId: string) {
-    await this.ensureSeededJobs();
-
-    const user = await User.findById(studentId).select("studentSkills").lean();
-    const studentSkills = user?.studentSkills ?? [];
-
-    const job = await Job.findOne({ _id: jobId, isActive: true })
-      .select("skills")
-      .lean();
-    if (!job) {
-      throw new AppError(404, "Internship not found");
-    }
-
+    const [job, studentSkills] = await Promise.all([
+      this.findActiveJob(jobId),
+      this.studentSkills(studentId),
+    ]);
     return { score: computeMatchScore(studentSkills, job.skills) };
   }
 }

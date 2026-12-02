@@ -58,6 +58,13 @@ export const getPublicStudent = async (req: Request, res: Response): Promise<voi
       return;
     }
 
+    // Count genuine views by signed-in members (never blocks the response).
+    if (req.user) {
+      publicStudentsService
+        .recordProfileView(parsed.data.studentId, req.user)
+        .catch((err) => console.error("Record profile view error:", err));
+    }
+
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     console.error("Get public student error:", error);

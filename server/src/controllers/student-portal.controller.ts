@@ -19,6 +19,7 @@ import {
   withdrawApplicationBodySchema,
   startAssessmentBodySchema,
   submitAssessmentBodySchema,
+  requestAssessmentBodySchema,
 } from "../validators/student.validator.js";
 import { formatRelativeTime } from "../utils/time.utils.js";
 
@@ -742,5 +743,19 @@ export const listAssessmentHistory = async (req: Request, res: Response): Promis
     sendSuccess(res, 200, "OK", await studentAssessmentService.history(req.user!.userId));
   } catch (error) {
     sendAppError(res, error, "Failed to load assessment history");
+  }
+};
+
+export const requestAssessment = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = requestAssessmentBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      sendError(res, 400, "Enter a skill name");
+      return;
+    }
+    const data = await studentAssessmentService.requestSkill(req.user!.userId, parsed.data.skill);
+    sendSuccess(res, data.alreadyRequested ? 200 : 201, "Request recorded", data);
+  } catch (error) {
+    sendAppError(res, error, "Failed to record request");
   }
 };

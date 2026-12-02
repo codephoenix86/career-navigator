@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import QuizQuestion from "@/components/student/QuizQuestion";
 import QuizResult from "@/components/student/QuizResult";
+import AssessmentSkillSearch from "@/components/student/AssessmentSkillSearch";
 import EmptyState from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -62,7 +63,6 @@ const SkillEvaluation = () => {
   const historyQuery = useQuery({ queryKey: HISTORY_KEY, queryFn: assessmentService.history });
 
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
-  const [questionCount, setQuestionCount] = useState(10);
   const [durationMinutes, setDurationMinutes] = useState(15);
   const [attempt, setAttempt] = useState<AssessmentAttempt | null>(null);
   const [answers, setAnswers] = useState<Array<number | null>>([]);
@@ -76,6 +76,10 @@ const SkillEvaluation = () => {
 
   const config = topicsQuery.data;
   const topic = config?.topics.find((t) => t.key === selectedTopic) ?? null;
+  // Mirrors the server: 5 questions per 10 minutes (min 10), capped by the topic's bank.
+  const plannedQuestions = Math.max(10, Math.round(durationMinutes / 10) * 5);
+  const questionCount = topic ? Math.min(plannedQuestions, topic.questionCount) : plannedQuestions;
+  const cappedByBank = Boolean(topic) && plannedQuestions > questionCount;
   const attempted = useMemo(() => answers.filter((a) => a !== null).length, [answers]);
 
   const submit = useCallback(
@@ -275,11 +279,6 @@ const SkillEvaluation = () => {
   // ── Setup + history ────────────────────────────────
   const history = historyQuery.data ?? [];
   const verifiedCount = config?.topics.filter((t) => t.verified).length ?? 0;
-  const minQ = config?.minQuestions ?? 10;
-  const maxQ = Math.min(config?.maxQuestions ?? 15, topic?.questionCount ?? 15);
-  const countOptions = Array.from({ length: maxQ - minQ + 1 }, (_, i) => minQ + i).filter(
-    (n) => n === minQ || n === maxQ || n % 5 === 0,
-  );
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -325,6 +324,19 @@ const SkillEvaluation = () => {
             </div>
           ) : (
             <>
+              <AssessmentSkillSearch
+                topics={config.topics}
+                knownSkills={config.knownSkills ?? []}
+                myRequests={config.myRequests ?? []}
+                onPickTopic={(key) => {
+                  setSelectedTopic(key);
+                  // Bring the start button into view once a tested skill is picked.
+                  window.setTimeout(
+                    () => document.getElementById("assessment-start")?.scrollIntoView({ behavior: "smooth", block: "center" }),
+                    50,
+                  );
+                }}
+              />
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Choose a topic">
                 {config.topics.map((t) => {
                   const on = t.key === selectedTopic;
@@ -359,28 +371,16 @@ const SkillEvaluation = () => {
                 })}
               </div>
 
-              <div className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-xl p-5">
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <div id="assessment-start" className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-xl p-5">
+                <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
                   <div>
                     <p className="text-xs uppercase tracking-wide text-muted-foreground">Questions</p>
-                    <div className="mt-1 flex gap-1.5" role="group" aria-label="Number of questions">
-                      {countOptions.map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          aria-pressed={questionCount === n}
-                          onClick={() => setQuestionCount(n)}
-                          className={cn(
-                            "rounded-md border px-3 py-1 text-sm",
-                            questionCount === n
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border hover:border-primary/40",
-                          )}
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
+                    <p className="mt-1 flex h-9 items-center text-lg font-semibold tabular-nums text-foreground" aria-live="polite">
+                      {questionCount}
+                    </p>
+                    {cappedByBank && (
+                      <p className="text-xs text-muted-foreground">All {topic?.questionCount} in this topic's bank</p>
+                    )}
                   </div>
                   <div>
                     <p className="text-xs uppercase tracking-wide text-muted-foreground">Time limit</p>

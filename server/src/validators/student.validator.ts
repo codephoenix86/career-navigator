@@ -81,3 +81,7 @@ export const startAssessmentBodySchema = z.object({
 export const submitAssessmentBodySchema = z.object({
   answers: z.array(z.number().int().min(0).max(10).nullable()).max(50),
 });
+
+export const requestAssessmentBodySchema = z.object({
+  skill: z.string().trim().min(1).max(60),
+});

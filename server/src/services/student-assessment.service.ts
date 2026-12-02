@@ -1,6 +1,9 @@
 import { isValidObjectId, Types } from "mongoose";
 import { AssessmentResult } from "../models/assessment-result.model.js";
 import { User } from "../models/user.model.js";
+import { Job } from "../models/job.model.js";
+import { Course } from "../models/course.model.js";
+import { AssessmentRequest } from "../models/assessment-request.model.js";
 import {
   ASSESSMENT_TOPICS,
   QUESTION_BY_ID,
@@ -15,7 +18,17 @@ export const SECONDS_PER_QUESTION = 90;
 export const DURATION_OPTIONS_MINUTES = [15, 20, 30, 40, 50, 60, 70, 80, 90] as const;
 export const DEFAULT_DURATION_MINUTES = 15;
 export const MIN_QUESTIONS = 10;
-export const MAX_QUESTIONS = 15;
+export const MAX_QUESTIONS = 60;
+
+/**
+ * Questions for a time limit: 5 questions per 10 minutes (15 min → 10,
+ * 30 min → 15 … 90 min → 45), at least MIN_QUESTIONS, and never more than the
+ * topic's bank holds.
+ */
+export function questionsForDuration(durationMinutes: number, poolSize: number): number {
+  const byTime = Math.round(durationMinutes / 10) * 5;
+  return Math.min(poolSize, MAX_QUESTIONS, Math.max(MIN_QUESTIONS, byTime));
+}
 /** Network/clock slack after the timer hits zero before a submission is refused. */
 const SUBMIT_GRACE_SECONDS = 30;
 
@@ -32,13 +45,24 @@ class StudentAssessmentService {
   /** Topics with the student's best score and verification state. */
   async listTopics(studentId: string) {
     const sid = new Types.ObjectId(studentId);
-    const [best, user] = await Promise.all([
+    const [best, user, jobSkills, courseSkills, myRequests] = await Promise.all([
       AssessmentResult.aggregate<{ _id: string; best: number; attempts: number }>([
         { $match: { studentId: sid, status: "submitted" } },
         { $group: { _id: "$topic", best: { $max: "$score" }, attempts: { $sum: 1 } } },
       ]),
       User.findById(studentId).select("verifiedSkills").lean(),
+      Job.distinct("skills", { isActive: true }),
+      Course.distinct("skills", { isPublished: true }),
+      AssessmentRequest.find({ requestedBy: sid }).select("key label requestCount").lean(),
     ]);
+
+    // Every skill people actually hire or teach for, de-duplicated by canonical key,
+    // so the search box can suggest real skills (not only the ones with tests).
+    const known = new Map<string, string>();
+    for (const skill of [...(jobSkills as string[]), ...(courseSkills as string[])]) {
+      const key = canonicalSkillKey(skill);
+      if (key && !known.has(key)) known.set(key, skill.trim());
+    }
     const bestByTopic = new Map(best.map((b) => [b._id, b]));
     const verified = new Set((user?.verifiedSkills ?? []).map((v) => canonicalSkillKey(v.skill)));
 
@@ -59,6 +83,46 @@ class StudentAssessmentService {
         attempts: bestByTopic.get(t.key)?.attempts ?? 0,
         verified: t.verifies.every((s) => verified.has(canonicalSkillKey(s))),
       })),
+      knownSkills: [...known.values()].sort((a, b) => a.localeCompare(b)),
+      myRequests: myRequests.map((r) => ({ key: r.key, label: r.label, requestCount: r.requestCount })),
+    };
+  }
+
+  /**
+   * Record that a student wants a test for a skill we don't assess yet.
+   * Idempotent per student; returns how many students have asked for it.
+   */
+  async requestSkill(studentId: string, rawSkill: string) {
+    const label = rawSkill.trim().replace(/\s+/g, " ");
+    const key = canonicalSkillKey(label);
+    if (!key || label.length > 60) {
+      throw new AppError(400, "Enter a skill name (up to 60 characters)");
+    }
+
+    const covered = ASSESSMENT_TOPICS.some(
+      (t) => canonicalSkillKey(t.label) === key || t.verifies.some((s) => canonicalSkillKey(s) === key),
+    );
+    if (covered) {
+      throw new AppError(409, "A test for this skill already exists — pick it from the list");
+    }
+
+    const sid = new Types.ObjectId(studentId);
+    const existing = await AssessmentRequest.findOne({ key }).select("requestedBy").lean();
+    const alreadyRequested = Boolean(existing?.requestedBy.some((id) => id.equals(sid)));
+
+    const doc = await AssessmentRequest.findOneAndUpdate(
+      { key },
+      alreadyRequested
+        ? {}
+        : { $setOnInsert: { label }, $addToSet: { requestedBy: sid }, $inc: { requestCount: 1 } },
+      { upsert: true, new: true },
+    ).lean();
+
+    return {
+      key,
+      label: doc?.label ?? label,
+      requestCount: doc?.requestCount ?? 1,
+      alreadyRequested,
     };
   }
 
@@ -81,10 +145,12 @@ class StudentAssessmentService {
       throw new AppError(400, "Unknown assessment topic");
     }
 
-    const count = Math.min(
-      pool.length,
-      Math.max(MIN_QUESTIONS, Math.min(MAX_QUESTIONS, requestedCount ?? MIN_QUESTIONS)),
-    );
+    // The time limit decides how many questions are asked (requestedCount is
+    // only honoured for older clients that don't send a duration).
+    const count =
+      durationMinutes !== undefined
+        ? questionsForDuration(durationMinutes, pool.length)
+        : Math.min(pool.length, Math.max(MIN_QUESTIONS, Math.min(MAX_QUESTIONS, requestedCount ?? MIN_QUESTIONS)));
 
     // Cover every question type first, then fill randomly.
     const selected = new Map<number, (typeof pool)[number]>();

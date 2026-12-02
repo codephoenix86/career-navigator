@@ -14,7 +14,9 @@ import { Connection } from "../models/connection.model.js";
 import { SavedJob } from "../models/saved-job.model.js";
 import { AssessmentResult } from "../models/assessment-result.model.js";
 import { ProfileView } from "../models/profile-view.model.js";
+import { AssessmentRequest } from "../models/assessment-request.model.js";
 import { COURSE_LESSONS } from "./course-content.js";
+import { describeRole } from "./job-descriptions.js";
 import { computeMatchScore } from "../utils/match-score.utils.js";
 import { computeStudentProfileCompletion } from "../utils/profile-completion.utils.js";
 
@@ -308,19 +310,6 @@ const JOB_TITLES = [
   "Blockchain Developer Intern",
 ];
 
-const JOB_DESCRIPTIONS = [
-  "Join our dynamic team to work on cutting-edge web applications. You'll collaborate with senior engineers, participate in code reviews, and ship features to production.",
-  "We're looking for a passionate intern to help build and maintain our cloud infrastructure. Experience with Docker, Kubernetes, or AWS is a plus.",
-  "Work on our machine learning pipeline to improve recommendation algorithms. Strong Python and statistics background required.",
-  "Help us design and develop beautiful, responsive user interfaces using React and Tailwind CSS. Attention to detail is key.",
-  "Join our backend team to develop RESTful APIs and microservices using Node.js and PostgreSQL. Performance optimization experience is a bonus.",
-  "Assist in developing and testing mobile applications using React Native. Cross-platform experience preferred.",
-  "Work with our data team to analyze large datasets and create insightful dashboards and reports.",
-  "Help automate our CI/CD pipeline and improve deployment processes. Experience with GitHub Actions or Jenkins preferred.",
-  "Contribute to our open-source projects and help maintain developer documentation.",
-  "Work on security audits and help implement best practices for application security.",
-];
-
 const JOB_REQUIREMENTS = [
   "Currently pursuing B.Tech/B.E. in CS/IT or related field",
   "Strong understanding of data structures and algorithms",
@@ -533,6 +522,7 @@ async function seed() {
     SavedJob.deleteMany({}),
     AssessmentResult.deleteMany({}),
     ProfileView.deleteMany({}),
+    AssessmentRequest.deleteMany({}),
   ]);
   console.log("✅ All collections cleared\n");
 
@@ -673,17 +663,19 @@ async function seed() {
   for (let i = 0; i < 25; i++) {
     const recruiter = pick(recruiters);
     const title = JOB_TITLES[i % JOB_TITLES.length]!;
+    const company = recruiter.companyName ?? pick(COMPANIES);
+    const skills = roleSkillSubset(title, 4, 6);
 
     jobDocs.push({
       recruiterId: recruiter._id,
       title,
-      company: recruiter.companyName ?? pick(COMPANIES),
+      company,
       location: recruiter.location ?? pick(LOCATIONS),
       workType: pick(["Remote", "Hybrid", "On-site"] as const),
       duration: `${randInt(2, 6)} months`,
       stipend: `₹${randInt(5, 40) * 1000}/month`,
-      skills: roleSkillSubset(title, 4, 6),
-      description: JOB_DESCRIPTIONS[i % JOB_DESCRIPTIONS.length],
+      skills,
+      description: describeRole(title, company, skills),
       requirements: pickN(JOB_REQUIREMENTS, randInt(3, 6)),
       isActive: i < 20, // 5 inactive/closed jobs
     });

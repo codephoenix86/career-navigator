@@ -22,6 +22,7 @@ import {
   startAssessment,
   submitAssessment,
   listAssessmentHistory,
+  requestAssessment,
   getRoadmap,
   patchRoadmapTask,
   getCourses,
@@ -76,6 +77,7 @@ router.post("/resume/parse", postParseResume);
 
 router.get("/assessments/topics", listAssessmentTopics);
 router.get("/assessments/history", listAssessmentHistory);
+router.post("/assessments/requests", requestAssessment);
 router.post("/assessments", startAssessment);
 router.post("/assessments/:attemptId/submit", submitAssessment);
 router.get("/content/roadmap", getRoadmap);

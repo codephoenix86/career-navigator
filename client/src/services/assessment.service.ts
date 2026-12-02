@@ -22,6 +22,16 @@ export interface AssessmentTopicsResponse {
   minQuestions: number;
   maxQuestions: number;
   topics: AssessmentTopic[];
+  /** Skills seen in live internships and courses (for search suggestions). */
+  knownSkills: string[];
+  /** Untested skills this student has asked for. */
+  myRequests: AssessmentSkillRequest[];
+}
+
+export interface AssessmentSkillRequest {
+  key: string;
+  label: string;
+  requestCount: number;
 }
 
 export interface AssessmentQuestion {
@@ -93,6 +103,10 @@ export const assessmentService = {
         answers,
       })
     ).data.data,
+
+  /** Ask for a test on a skill that has none yet. */
+  requestSkill: async (skill: string): Promise<AssessmentSkillRequest & { alreadyRequested: boolean }> =>
+    (await api.post<Envelope<AssessmentSkillRequest & { alreadyRequested: boolean }>>("/student/assessments/requests", { skill })).data.data,
 
   history: async (): Promise<AssessmentHistoryItem[]> =>
     (await api.get<Envelope<{ results: AssessmentHistoryItem[] }>>("/student/assessments/history")).data

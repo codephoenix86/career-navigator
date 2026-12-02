@@ -26,21 +26,10 @@ const filenameFromUrl = (url: string): string => {
  * resume, and top skills. Every value comes from the student's saved profile.
  */
 const ProfileSummaryCard = ({ profile, onUploadResume, isUploading }: ProfileSummaryCardProps) => {
-  const checklist = [
-    {
-      label: "Basic details",
-      done: Boolean(profile.college?.trim() && profile.branch?.trim() && profile.location?.trim()),
-    },
-    { label: "Bio", done: Boolean(profile.bio?.trim()) },
-    { label: "Skills", done: profile.studentSkills.length > 0 },
-    { label: "Projects", done: profile.studentProjects.length > 0 },
-    { label: "Resume", done: Boolean(profile.resumeUrl) },
-    {
-      label: "Coding profiles",
-      done: Object.values(profile.codingProfiles ?? {}).some(Boolean),
-    },
-  ];
-  const remaining = checklist.filter((c) => !c.done);
+  const items = profile.completionItems ?? [];
+  // Biggest wins first so the student sees what moves the needle most.
+  const nextSteps = items.filter((i) => !i.done).sort((a, b) => b.weight - a.weight);
+  const doneItems = items.filter((i) => i.done);
   const topSkills = profile.studentSkills.slice(0, 8);
 
   return (
@@ -93,24 +82,60 @@ const ProfileSummaryCard = ({ profile, onUploadResume, isUploading }: ProfileSum
             </span>
           </div>
           <Progress value={profile.profileCompletion} className="mt-2 h-2" />
-          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
-            {checklist.map((item) => (
-              <li
-                key={item.label}
-                className={`flex items-center gap-1.5 text-xs ${item.done ? "text-muted-foreground" : "text-foreground"}`}
-              >
-                {item.done ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-accent" />
+
+          {nextSteps.length > 0 ? (
+            <ul className="mt-4 space-y-1">
+              {nextSteps.slice(0, 4).map((item) =>
+                item.action === "resume" ? (
+                  <li key={item.key}>
+                    <button
+                      type="button"
+                      onClick={onUploadResume}
+                      disabled={isUploading}
+                      className="group flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/60 disabled:opacity-60"
+                    >
+                      <Circle className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+                      <span className="flex-1 text-foreground">{item.tip}</span>
+                      <span className="text-xs font-semibold tabular-nums text-primary">+{item.weight}%</span>
+                    </button>
+                  </li>
                 ) : (
-                  <Circle className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
-                )}
-                {item.label}
-              </li>
-            ))}
-          </ul>
-          {remaining.length > 0 && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              Add your {remaining.map((r) => r.label.toLowerCase()).join(", ")} to improve your matches.
+                  <li key={item.key}>
+                    <Link
+                      to="/student/profile"
+                      className="group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-muted/60"
+                    >
+                      <Circle className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+                      <span className="flex-1 text-foreground">{item.tip}</span>
+                      <span className="text-xs font-semibold tabular-nums text-primary">+{item.weight}%</span>
+                    </Link>
+                  </li>
+                ),
+              )}
+              {nextSteps.length > 4 && (
+                <li className="px-2 pt-1 text-xs text-muted-foreground">
+                  +{nextSteps.length - 4} more on your{" "}
+                  <Link to="/student/profile" className="font-medium text-primary hover:underline">
+                    profile page
+                  </Link>
+                </li>
+              )}
+            </ul>
+          ) : (
+            <p className="mt-3 flex items-center gap-1.5 text-sm text-foreground">
+              <CheckCircle2 className="h-4 w-4 text-accent" />
+              Your profile is complete — recruiters see everything they need.
+            </p>
+          )}
+
+          {doneItems.length > 0 && nextSteps.length > 0 && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 text-xs text-muted-foreground">
+              {doneItems.map((item) => (
+                <span key={item.key} className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="h-3 w-3 text-accent" />
+                  {item.label}
+                </span>
+              ))}
             </p>
           )}
         </div>

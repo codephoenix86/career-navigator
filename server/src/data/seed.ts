@@ -560,8 +560,8 @@ async function seed() {
       location: pick(LOCATIONS),
       cgpa: `${(Math.random() * 2 + 7).toFixed(1)}`,
       semester: `${randInt(4, 8)}th`,
-      bio: pick(BIOS_STUDENT),
-      experienceSummary: pick(EXPERIENCE_SUMMARIES),
+      bio: Math.random() > 0.25 ? pick(BIOS_STUDENT) : null,
+      experienceSummary: Math.random() > 0.4 ? pick(EXPERIENCE_SUMMARIES) : null,
       studentSkills: skills,
       studentProjects: projects,
       achievements,
@@ -569,7 +569,7 @@ async function seed() {
       targetSalary: randInt(5, 25) * 100000,
       targetCompanies: pickN(COMPANIES, randInt(2, 5)),
       codingProfiles: {
-        leetcode: `https://leetcode.com/${firstName.toLowerCase()}${randInt(1, 999)}`,
+        leetcode: Math.random() > 0.35 ? `https://leetcode.com/${firstName.toLowerCase()}${randInt(1, 999)}` : null,
         codechef:
           Math.random() > 0.5
             ? `https://codechef.com/users/${firstName.toLowerCase()}`
@@ -578,8 +578,8 @@ async function seed() {
           Math.random() > 0.5
             ? `https://codeforces.com/profile/${firstName.toLowerCase()}`
             : null,
-        github: `https://github.com/${firstName.toLowerCase()}${lastName.toLowerCase()}`,
-        linkedin: `https://linkedin.com/in/${firstName.toLowerCase()}-${lastName.toLowerCase()}`,
+        github: Math.random() > 0.2 ? `https://github.com/${firstName.toLowerCase()}${lastName.toLowerCase()}` : null,
+        linkedin: Math.random() > 0.3 ? `https://linkedin.com/in/${firstName.toLowerCase()}-${lastName.toLowerCase()}` : null,
         portfolio:
           Math.random() > 0.6 ? `https://${firstName.toLowerCase()}.dev` : null,
       },

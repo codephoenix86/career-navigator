@@ -1,22 +1,19 @@
 import { User, type IParsedResume } from "../models/user.model.js";
 import { AppError } from "./auth.service.js";
-import { computeStudentProfileCompletion } from "../utils/profile-completion.utils.js";
+import {
+  computeStudentCompletion,
+  computeStudentProfileCompletion,
+  type StudentCompletionInput,
+} from "../utils/profile-completion.utils.js";
 import {
   parseResumeFile,
   type ParsedResumeResult,
 } from "./resume-parser.service.js";
 
 class StudentProfileService {
-  private recomputeProfileCompletion(user: {
-    name: string;
-    college: string | null;
-    branch: string | null;
-    location: string | null;
-    studentSkills: string[];
-    studentProjects: string[];
-    resumeUrl: string | null;
-    profileCompletion: number;
-  }): void {
+  private recomputeProfileCompletion(
+    user: StudentCompletionInput & { profileCompletion: number },
+  ): void {
     user.profileCompletion = computeStudentProfileCompletion(user);
   }
 
@@ -24,6 +21,14 @@ class StudentProfileService {
     const user = await User.findById(studentId).lean();
     if (!user) {
       throw new AppError(404, "User not found");
+    }
+
+    // Always derive completion from the current profile. Other writers (e.g. the
+    // resume parser) may change fields without recomputing, so heal the stored
+    // value — public directory cards read it.
+    const completion = computeStudentCompletion(user);
+    if (completion.score !== user.profileCompletion) {
+      await User.updateOne({ _id: user._id }, { profileCompletion: completion.score });
     }
 
     return {
@@ -39,7 +44,8 @@ class StudentProfileService {
       cgpa: user.cgpa,
       semester: user.semester,
       experienceSummary: user.experienceSummary,
-      profileCompletion: user.profileCompletion,
+      profileCompletion: completion.score,
+      completionItems: completion.items,
       studentSkills: user.studentSkills ?? [],
       studentProjects: user.studentProjects ?? [],
       achievements: user.achievements ?? [],

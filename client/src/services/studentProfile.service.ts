@@ -21,6 +21,8 @@ export interface StudentProfile {
   semester: string | null;
   experienceSummary: string | null;
   profileCompletion: number;
+  /** Weighted checklist behind profileCompletion (weights sum to 100). */
+  completionItems: ProfileCompletionItem[];
   studentSkills: string[];
   studentProjects: string[];
   achievements: string[];
@@ -35,6 +37,16 @@ export interface StudentProfile {
   resumeUrl: string | null;
   parsedResume: Record<string, unknown> | null;
   updatedAt: string;
+}
+
+export interface ProfileCompletionItem {
+  key: string;
+  label: string;
+  /** Percentage points this item adds when done. */
+  weight: number;
+  done: boolean;
+  tip: string;
+  action: "profile" | "resume";
 }
 
 export interface StudentDashboardStats {

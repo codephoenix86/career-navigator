@@ -75,6 +75,7 @@ export const catalogCourseListQuerySchema = z.object({
 export const startAssessmentBodySchema = z.object({
   topic: z.string().trim().min(1).max(40),
   count: z.coerce.number().int().min(1).max(50).optional(),
+  durationMinutes: z.coerce.number().int().min(1).max(180).optional(),
 });
 
 export const submitAssessmentBodySchema = z.object({

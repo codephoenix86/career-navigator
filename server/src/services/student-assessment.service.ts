@@ -11,6 +11,9 @@ import { AppError } from "./auth.service.js";
 
 export const PASS_MARK = 75;
 export const SECONDS_PER_QUESTION = 90;
+/** Time limits a student can choose, in minutes (15 min to 1.5 h). */
+export const DURATION_OPTIONS_MINUTES = [15, 20, 30, 40, 50, 60, 70, 80, 90] as const;
+export const DEFAULT_DURATION_MINUTES = 15;
 export const MIN_QUESTIONS = 10;
 export const MAX_QUESTIONS = 15;
 /** Network/clock slack after the timer hits zero before a submission is refused. */
@@ -42,6 +45,8 @@ class StudentAssessmentService {
     return {
       passMark: PASS_MARK,
       secondsPerQuestion: SECONDS_PER_QUESTION,
+      durationOptionsMinutes: DURATION_OPTIONS_MINUTES,
+      defaultDurationMinutes: DEFAULT_DURATION_MINUTES,
       minQuestions: MIN_QUESTIONS,
       maxQuestions: MAX_QUESTIONS,
       topics: ASSESSMENT_TOPICS.map((t) => ({
@@ -58,7 +63,18 @@ class StudentAssessmentService {
   }
 
   /** Start an attempt: fix the questions and deadline server-side; never send answers. */
-  async start(studentId: string, topicKey: string, requestedCount: number | undefined) {
+  async start(
+    studentId: string,
+    topicKey: string,
+    requestedCount: number | undefined,
+    durationMinutes: number | undefined,
+  ) {
+    if (
+      durationMinutes !== undefined &&
+      !(DURATION_OPTIONS_MINUTES as readonly number[]).includes(durationMinutes)
+    ) {
+      throw new AppError(400, "Choose a time limit between 15 minutes and 1.5 hours");
+    }
     const topic = ASSESSMENT_TOPICS.find((t) => t.key === topicKey);
     const pool = QUESTIONS_BY_TOPIC.get(topicKey) ?? [];
     if (!topic || pool.length === 0) {
@@ -89,7 +105,7 @@ class StudentAssessmentService {
     );
 
     const startedAt = new Date();
-    const durationSeconds = questions.length * SECONDS_PER_QUESTION;
+    const durationSeconds = (durationMinutes ?? DEFAULT_DURATION_MINUTES) * 60;
     const attempt = await AssessmentResult.create({
       studentId,
       topic: topic.key,
@@ -153,7 +169,7 @@ class StudentAssessmentService {
     attempt.submittedAt = now;
     attempt.timeSpentSeconds = Math.min(
       Math.round((now.getTime() - attempt.startedAt.getTime()) / 1000),
-      attempt.totalQuestions * SECONDS_PER_QUESTION,
+      Math.round((attempt.expiresAt.getTime() - attempt.startedAt.getTime()) / 1000),
     );
     await attempt.save();
 

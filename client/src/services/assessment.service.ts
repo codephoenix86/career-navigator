@@ -16,6 +16,9 @@ export interface AssessmentTopic {
 export interface AssessmentTopicsResponse {
   passMark: number;
   secondsPerQuestion: number;
+  /** Selectable time limits in minutes. */
+  durationOptionsMinutes: number[];
+  defaultDurationMinutes: number;
   minQuestions: number;
   maxQuestions: number;
   topics: AssessmentTopic[];
@@ -75,8 +78,14 @@ export const assessmentService = {
   topics: async (): Promise<AssessmentTopicsResponse> =>
     (await api.get<Envelope<AssessmentTopicsResponse>>("/student/assessments/topics")).data.data,
 
-  start: async (topic: string, count: number): Promise<AssessmentAttempt> =>
-    (await api.post<Envelope<AssessmentAttempt>>("/student/assessments", { topic, count })).data.data,
+  start: async (topic: string, count: number, durationMinutes: number): Promise<AssessmentAttempt> =>
+    (
+      await api.post<Envelope<AssessmentAttempt>>("/student/assessments", {
+        topic,
+        count,
+        durationMinutes,
+      })
+    ).data.data,
 
   submit: async (attemptId: string, answers: Array<number | null>): Promise<AssessmentOutcome> =>
     (

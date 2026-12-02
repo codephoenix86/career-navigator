@@ -16,6 +16,7 @@ import EmptyState from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,6 +43,14 @@ const formatClock = (seconds: number): string => {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
+/** 15 → "15 min", 60 → "1 hour", 90 → "1 h 30 min". */
+const formatMinutes = (m: number): string => {
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return rest === 0 ? `${h} hour${h > 1 ? "s" : ""}` : `${h} h ${rest} min`;
+};
+
 const formatDate = (iso: string) =>
   new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
 
@@ -54,6 +63,7 @@ const SkillEvaluation = () => {
 
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
   const [questionCount, setQuestionCount] = useState(10);
+  const [durationMinutes, setDurationMinutes] = useState(15);
   const [attempt, setAttempt] = useState<AssessmentAttempt | null>(null);
   const [answers, setAnswers] = useState<Array<number | null>>([]);
   const [currentQ, setCurrentQ] = useState(0);
@@ -124,7 +134,7 @@ const SkillEvaluation = () => {
     if (!topic) return;
     setIsStarting(true);
     try {
-      const result = await assessmentService.start(topic.key, questionCount);
+      const result = await assessmentService.start(topic.key, questionCount, durationMinutes);
       submittedRef.current = false;
       setAttempt(result);
       setAnswers(result.questions.map(() => null));
@@ -374,10 +384,21 @@ const SkillEvaluation = () => {
                   </div>
                   <div>
                     <p className="text-xs uppercase tracking-wide text-muted-foreground">Time limit</p>
-                    <p className="mt-1 inline-flex items-center gap-1.5 font-medium text-foreground">
-                      <AlarmClock className="h-4 w-4 text-muted-foreground" />
-                      {formatClock(Math.min(questionCount, maxQ) * config.secondsPerQuestion)}
-                    </p>
+                    <div className="mt-1 flex items-center gap-2">
+                    <AlarmClock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <Select value={String(durationMinutes)} onValueChange={(v) => setDurationMinutes(Number(v))}>
+                      <SelectTrigger className="h-9 w-[140px] font-medium" aria-label="Time limit">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(config.durationOptionsMinutes ?? [15]).map((m) => (
+                          <SelectItem key={m} value={String(m)}>
+                            {formatMinutes(m)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    </div>
                   </div>
                   <ul className="space-y-1 text-xs text-muted-foreground">
                     <li className="flex items-center gap-1.5">

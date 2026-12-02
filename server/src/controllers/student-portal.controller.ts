@@ -710,6 +710,7 @@ export const startAssessment = async (req: Request, res: Response): Promise<void
       req.user!.userId,
       parsed.data.topic,
       parsed.data.count,
+      parsed.data.durationMinutes,
     );
     sendSuccess(res, 201, "Assessment started", data);
   } catch (error) {

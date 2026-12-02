@@ -6,8 +6,33 @@ import {
   type SkillQuestionType,
   ROADMAP_FIELD_TEMPLATES,
   TRENDING_ROADMAP_FIELDS,
-  RECOMMENDED_COURSES,
 } from "../data/student-content.seed.js";
+import { Course } from "../models/course.model.js";
+import { canonicalSkillKey } from "../utils/skill-taxonomy.js";
+
+/** Key skills that define each roadmap interest field (used to rank real courses). */
+const FIELD_SKILLS: Record<string, string[]> = {
+  "AI/ML": ["Python", "Machine Learning", "Deep Learning", "PyTorch", "TensorFlow", "Scikit-learn", "NumPy", "Pandas"],
+  "Data Science": ["Python", "Pandas", "NumPy", "SQL", "Data Analysis", "Machine Learning", "Matplotlib", "Statistics"],
+  "Full Stack Development": ["React", "Node.js", "Express.js", "MongoDB", "JavaScript", "TypeScript", "REST API", "GraphQL"],
+  "Frontend Development": ["React", "JavaScript", "TypeScript", "HTML", "CSS", "Tailwind CSS", "Redux", "Responsive Design"],
+  "Backend Development": ["Node.js", "Express.js", "MongoDB", "PostgreSQL", "REST API", "GraphQL", "Redis", "System Design"],
+  "DevOps": ["Docker", "Kubernetes", "CI/CD", "Linux", "AWS", "Terraform"],
+  "Cybersecurity": ["Network Security", "Linux", "Cryptography", "Networking", "Penetration Testing"],
+  "Cloud Computing": ["AWS", "Cloud Computing", "Docker", "Kubernetes", "Linux", "Networking"],
+  "Mobile Development": ["React Native", "Flutter", "JavaScript", "TypeScript", "Firebase"],
+  "UI/UX Design": ["Figma", "UI/UX Design", "CSS", "Responsive Design", "Prototyping"],
+  "Blockchain": ["Solidity", "Ethereum", "Smart Contracts", "JavaScript", "Node.js"],
+  "Product Management": ["Product Strategy", "User Research", "Data Analysis", "SQL"],
+};
+// Common alternative names students pick for the same fields.
+FIELD_SKILLS["Web Development"] = [
+  ...new Set([...FIELD_SKILLS["Frontend Development"]!, ...FIELD_SKILLS["Full Stack Development"]!]),
+];
+FIELD_SKILLS["ML"] = FIELD_SKILLS["AI/ML"]!;
+FIELD_SKILLS["Machine Learning"] = FIELD_SKILLS["AI/ML"]!;
+FIELD_SKILLS["Mobile"] = FIELD_SKILLS["Mobile Development"]!;
+FIELD_SKILLS["Cloud"] = FIELD_SKILLS["Cloud Computing"]!;
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items];
@@ -91,24 +116,58 @@ class StudentContentService {
     };
   }
 
-  getCourses(fieldsInput?: string[]) {
+  /**
+   * Published platform courses relevant to the student's interest fields, ranked by
+   * how many of the field's key skills each course teaches. Without fields, the
+   * newest published courses are returned.
+   */
+  async getCourses(fieldsInput?: string[]) {
     const fields = (fieldsInput ?? [])
       .map((f) => f.trim())
       .filter(Boolean)
       .map((f) => this.resolveFieldName(f));
 
-    if (fields.length === 0) {
-      return { courses: RECOMMENDED_COURSES.slice(0, 8) };
-    }
+    const published = await Course.find({ isPublished: true })
+      .select("title shortDescription level duration category skills mentorId publishedAt")
+      .populate("mentorId", "name")
+      .sort({ publishedAt: -1 })
+      .lean();
 
-    const normalizedFields = fields.map((f) => this.normalizeField(f));
+    const fieldSkillKeys = new Set(
+      fields.flatMap((f) => FIELD_SKILLS[f] ?? []).map(canonicalSkillKey),
+    );
+    const fieldWords = fields.map((f) => this.normalizeField(f));
 
-    const matched = RECOMMENDED_COURSES.filter((course) => {
-      const tags = (course.tags ?? []).map((tag: string) => this.normalizeField(tag));
-      return normalizedFields.some((field) => tags.includes(field));
-    });
+    const ranked = published
+      .map((course) => {
+        const matchedSkills = (course.skills ?? []).filter((s) =>
+          fieldSkillKeys.has(canonicalSkillKey(s)),
+        );
+        const categoryHit = fieldWords.some((w) =>
+          this.normalizeField(course.category ?? "").includes(w.split(" ")[0] ?? w),
+        );
+        return { course, matchedSkills, score: matchedSkills.length + (categoryHit ? 1 : 0) };
+      })
+      .filter((row) => fields.length === 0 || row.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6);
 
-    return { courses: matched.length > 0 ? matched : RECOMMENDED_COURSES.slice(0, 8) };
+    return {
+      courses: ranked.map(({ course, matchedSkills }) => {
+        const mentor = course.mentorId as unknown as { name?: string } | null;
+        return {
+          id: course._id.toString(),
+          title: course.title,
+          shortDescription: course.shortDescription ?? "",
+          level: course.level,
+          duration: course.duration,
+          category: course.category,
+          skills: course.skills ?? [],
+          matchedSkills,
+          instructor: mentor?.name ?? null,
+        };
+      }),
+    };
   }
 
   private normalizeField(value: string): string {

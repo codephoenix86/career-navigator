@@ -11,6 +11,8 @@ import { Application } from "../models/application.model.js";
 import { Enrollment } from "../models/enrollment.model.js";
 import { Notification } from "../models/notification.model.js";
 import { Connection } from "../models/connection.model.js";
+import { computeMatchScore } from "../utils/match-score.utils.js";
+import { computeStudentProfileCompletion } from "../utils/profile-completion.utils.js";
 
 /* ═══════════════════════════════════════════════════════
    HELPERS
@@ -164,70 +166,6 @@ const LOCATIONS = [
   "Indore",
   "Bhopal",
   "Kochi",
-];
-
-const STUDENT_SKILLS_POOL = [
-  "JavaScript",
-  "TypeScript",
-  "Python",
-  "Java",
-  "C++",
-  "Go",
-  "Rust",
-  "React",
-  "React.js",
-  "Next.js",
-  "Angular",
-  "Vue.js",
-  "Svelte",
-  "Node.js",
-  "Express.js",
-  "Fastify",
-  "NestJS",
-  "Django",
-  "Flask",
-  "Spring Boot",
-  "MongoDB",
-  "PostgreSQL",
-  "MySQL",
-  "Redis",
-  "Elasticsearch",
-  "Docker",
-  "Kubernetes",
-  "AWS",
-  "AWS EC2",
-  "AWS S3",
-  "GCP",
-  "Azure",
-  "Git",
-  "GitHub Actions",
-  "CI/CD",
-  "Jenkins",
-  "Terraform",
-  "HTML",
-  "CSS",
-  "Tailwind CSS",
-  "SASS",
-  "Bootstrap",
-  "REST API",
-  "GraphQL",
-  "gRPC",
-  "WebSocket",
-  "Jest",
-  "Mocha",
-  "Supertest",
-  "Cypress",
-  "Selenium",
-  "Linux",
-  "Shell Scripting",
-  "Nginx",
-  "Apache Kafka",
-  "Machine Learning",
-  "TensorFlow",
-  "PyTorch",
-  "Data Analysis",
-  "Figma",
-  "Adobe XD",
 ];
 
 const STUDENT_PROJECTS_POOL = [
@@ -442,6 +380,67 @@ const MENTOR_BIOS = [
   "Mobile development specialist. Built apps with 1M+ downloads. Mentoring on React Native and Flutter.",
 ];
 
+/**
+ * Realistic skill sets per role. Jobs require a subset of their role's skills and
+ * students targeting a role hold an overlapping subset — so match scores, gaps and
+ * course suggestions come out meaningful instead of random.
+ * The first two skills of each list are the role's core skills.
+ */
+const ROLE_SKILLS: Record<string, string[]> = {
+  "Frontend Developer Intern": ["React", "JavaScript", "TypeScript", "HTML", "CSS", "Tailwind CSS", "Redux", "Git"],
+  "Backend Developer Intern": ["Node.js", "Express.js", "MongoDB", "PostgreSQL", "REST API", "Docker", "Redis", "Git"],
+  "Full Stack Developer Intern": ["React", "Node.js", "Express.js", "MongoDB", "JavaScript", "TypeScript", "REST API", "Git"],
+  "Machine Learning Intern": ["Python", "Machine Learning", "Scikit-learn", "TensorFlow", "PyTorch", "Pandas", "NumPy", "SQL"],
+  "Data Science Intern": ["Python", "Pandas", "SQL", "Data Analysis", "NumPy", "Machine Learning", "Tableau", "Statistics"],
+  "DevOps Engineer Intern": ["Docker", "Kubernetes", "Linux", "CI/CD", "AWS", "Terraform", "Git", "Shell Scripting"],
+  "Mobile App Developer Intern": ["React Native", "JavaScript", "TypeScript", "Flutter", "Firebase", "REST API", "Git"],
+  "UI/UX Design Intern": ["Figma", "UI/UX Design", "Wireframing", "Prototyping", "Adobe XD", "User Research"],
+  "Cloud Engineering Intern": ["AWS", "Linux", "Docker", "Terraform", "Networking", "Python", "Kubernetes"],
+  "QA & Testing Intern": ["Selenium", "Jest", "Cypress", "JavaScript", "Test Automation", "Postman", "Git"],
+  "Cyber Security Intern": ["Network Security", "Linux", "Python", "Penetration Testing", "Wireshark", "Cryptography"],
+  "Product Management Intern": ["Product Strategy", "User Research", "Data Analysis", "SQL", "Figma", "Communication"],
+  "Technical Content Writer Intern": ["Technical Writing", "Markdown", "SEO", "Git", "Communication", "HTML"],
+  "React Developer Intern": ["React", "JavaScript", "Redux", "TypeScript", "Next.js", "Tailwind CSS", "Jest"],
+  "Python Developer Intern": ["Python", "Django", "Flask", "REST API", "PostgreSQL", "Git", "Docker"],
+  "Java Developer Intern": ["Java", "Spring Boot", "MySQL", "REST API", "Hibernate", "Git", "JUnit"],
+  "Data Analyst Intern": ["SQL", "Excel", "Data Analysis", "Python", "Power BI", "Tableau", "Statistics"],
+  "Software Engineer Intern": ["Data Structures", "Algorithms", "Java", "Python", "Git", "SQL", "System Design"],
+  "AI Research Intern": ["Python", "Deep Learning", "PyTorch", "Machine Learning", "NLP", "Mathematics"],
+  "Blockchain Developer Intern": ["Solidity", "Ethereum", "JavaScript", "Web3.js", "Node.js", "Smart Contracts"],
+};
+
+/** Skills each catalog course actually teaches (keyed by course title). */
+const COURSE_SKILLS: Record<string, string[]> = {
+  "Complete React.js Masterclass 2025": ["React", "JavaScript", "Redux", "React Router", "Jest"],
+  "Node.js Backend Development from Scratch": ["Node.js", "Express.js", "REST API", "MongoDB", "JWT"],
+  "Data Structures & Algorithms in JavaScript": ["Data Structures", "Algorithms", "JavaScript", "Problem Solving"],
+  "Machine Learning with Python - Beginner to Advanced": ["Python", "Machine Learning", "Scikit-learn", "Pandas", "NumPy"],
+  "System Design for Interviews": ["System Design", "Scalability", "Databases", "Caching", "Redis"],
+  "Full Stack MERN Project: Build an E-commerce App": ["MongoDB", "Express.js", "React", "Node.js", "REST API"],
+  "Docker & Kubernetes: DevOps Essentials": ["Docker", "Kubernetes", "CI/CD", "Linux"],
+  "AWS Cloud Practitioner Crash Course": ["AWS", "Cloud Computing", "Networking", "Linux"],
+  "TypeScript Complete Guide": ["TypeScript", "JavaScript", "Node.js"],
+  "MongoDB Masterclass: Schema Design & Optimization": ["MongoDB", "Mongoose", "Databases", "Query Optimization"],
+  "Python for Data Science": ["Python", "Pandas", "NumPy", "Data Analysis", "Matplotlib"],
+  "Advanced CSS & Tailwind CSS": ["CSS", "Tailwind CSS", "HTML", "Responsive Design"],
+  "GraphQL with Apollo: Complete Guide": ["GraphQL", "Apollo", "Node.js", "React"],
+  "Competitive Programming Bootcamp": ["Algorithms", "Data Structures", "C++", "Problem Solving"],
+  "Interview Preparation: Coding + System Design": ["Algorithms", "Data Structures", "System Design", "Problem Solving"],
+};
+
+/** Roles students realistically target (non-design/non-writing tracks get the most weight). */
+const STUDENT_TARGET_ROLES = Object.keys(ROLE_SKILLS);
+
+const GENERAL_SKILLS = ["Git", "GitHub", "SQL", "Linux", "Problem Solving", "Communication"];
+
+/** Core skills first, then a random selection of the rest of the role's list. */
+const roleSkillSubset = (role: string, min: number, max: number): string[] => {
+  const all = ROLE_SKILLS[role] ?? [];
+  const core = all.slice(0, 2);
+  const extra = pickN(all.slice(2), Math.max(0, randInt(min, max) - core.length));
+  return [...core, ...extra];
+};
+
 const COURSE_TITLES = [
   "Complete React.js Masterclass 2025",
   "Node.js Backend Development from Scratch",
@@ -539,7 +538,12 @@ async function seed() {
     const firstName = pick(FIRST_NAMES);
     const lastName = pick(LAST_NAMES);
     const name = `${firstName} ${lastName}`;
-    const skills = pickN(STUDENT_SKILLS_POOL, randInt(4, 15));
+    // Each student works toward one role and holds part of that role's skill set
+    // plus a couple of general skills.
+    const targetRole = STUDENT_TARGET_ROLES[i % STUDENT_TARGET_ROLES.length]!;
+    const skills = [
+      ...new Set([...roleSkillSubset(targetRole, 3, 6), ...pickN(GENERAL_SKILLS, randInt(1, 2))]),
+    ];
     const projects = pickN(STUDENT_PROJECTS_POOL, randInt(1, 5));
     const achievements = pickN(ACHIEVEMENTS_POOL, randInt(0, 4));
 
@@ -561,7 +565,7 @@ async function seed() {
       studentSkills: skills,
       studentProjects: projects,
       achievements,
-      targetJobRole: pick(JOB_TITLES).replace(" Intern", ""),
+      targetJobRole: targetRole.replace(" Intern", ""),
       targetSalary: randInt(5, 25) * 100000,
       targetCompanies: pickN(COMPANIES, randInt(2, 5)),
       codingProfiles: {
@@ -581,17 +585,21 @@ async function seed() {
       },
       resumeUrl: null,
       parsedResume: null,
-      profileViews: randInt(0, 200),
+      // Real counters start at zero and grow from genuine activity.
+      profileViews: 0,
       roadmapTasks: [],
       roadmapInterests: pickN(
         ["Web Development", "ML", "DevOps", "Mobile", "Data Science", "Cloud"],
         randInt(1, 3),
       ),
-      profileCompletion: randInt(40, 95),
+      profileCompletion: 0, // computed below from the saved fields
       isVerified: true,
       isActive: true,
       lastLoginAt: pastDate(randInt(0, 14)),
     });
+  }
+  for (const doc of studentDocs) {
+    doc.profileCompletion = computeStudentProfileCompletion(doc);
   }
   const students = await User.insertMany(studentDocs);
   console.log(`   ✅ Created ${students.length} students`);
@@ -657,17 +665,17 @@ async function seed() {
   const jobDocs = [];
   for (let i = 0; i < 25; i++) {
     const recruiter = pick(recruiters);
-    const skillCount = randInt(3, 7);
+    const title = JOB_TITLES[i % JOB_TITLES.length]!;
 
     jobDocs.push({
       recruiterId: recruiter._id,
-      title: JOB_TITLES[i % JOB_TITLES.length],
+      title,
       company: recruiter.companyName ?? pick(COMPANIES),
       location: recruiter.location ?? pick(LOCATIONS),
       workType: pick(["Remote", "Hybrid", "On-site"] as const),
       duration: `${randInt(2, 6)} months`,
       stipend: `₹${randInt(5, 40) * 1000}/month`,
-      skills: pickN(STUDENT_SKILLS_POOL, skillCount),
+      skills: roleSkillSubset(title, 4, 6),
       description: JOB_DESCRIPTIONS[i % JOB_DESCRIPTIONS.length],
       requirements: pickN(JOB_REQUIREMENTS, randInt(3, 6)),
       isActive: i < 20, // 5 inactive/closed jobs
@@ -718,7 +726,7 @@ async function seed() {
       shortDescription: `Master ${COURSE_TITLES[i % COURSE_TITLES.length]!.split(":")[0]} with hands-on projects`,
       level: pick(["Beginner", "Intermediate", "Advanced"] as const),
       duration: `${randInt(4, 12)} Weeks`,
-      skills: pickN(STUDENT_SKILLS_POOL, randInt(3, 8)),
+      skills: COURSE_SKILLS[COURSE_TITLES[i % COURSE_TITLES.length]!] ?? [],
       category: COURSE_CATEGORIES[i % COURSE_CATEGORIES.length]!,
       modules,
       thumbnailUrl: null,
@@ -731,10 +739,11 @@ async function seed() {
       },
       isPublished: i < 10,
       publishedAt: i < 10 ? pastDate(randInt(5, 60)) : null,
-      enrollmentCount: randInt(10, 300),
-      completionCount: randInt(2, 50),
-      averageRating: +(Math.random() * 1.5 + 3.5).toFixed(1),
-      totalRatings: randInt(5, 100),
+      // Derived from real enrollments after they are created; there is no ratings feature yet.
+      enrollmentCount: 0,
+      completionCount: 0,
+      averageRating: 0,
+      totalRatings: 0,
     });
 
     courses.push(course);
@@ -750,6 +759,10 @@ async function seed() {
       ? futureDate(randInt(1, 30))
       : pastDate(randInt(1, 30));
     const time = timeStr();
+    // Upcoming sessions start with a few sign-ups; the count always equals the list.
+    const attendees = pickN(students, randInt(isUpcoming ? 0 : 3, isUpcoming ? 6 : 10)).map(
+      (s) => s._id,
+    );
 
     sessionDocs.push({
       mentorId: mentor._id,
@@ -764,8 +777,8 @@ async function seed() {
       link: `https://meet.internportal.com/session-${i + 1}`,
       accessCode: Math.random() > 0.5 ? `ACCESS${randInt(1000, 9999)}` : null,
       maxAttendees: pick([50, 100, 200, 500]),
-      attendeeCount: randInt(5, 80),
-      attendees: pickN(students, randInt(3, 10)).map((s) => s._id),
+      attendees,
+      attendeeCount: attendees.length,
       status: isUpcoming ? "scheduled" : "completed",
       isCompleted: !isUpcoming,
       completedAt: isUpcoming ? null : sessionDate,
@@ -798,7 +811,7 @@ async function seed() {
         "Offer",
         "Rejected",
       ] as const),
-      matchScore: randInt(30, 95),
+      matchScore: computeMatchScore(student.studentSkills ?? [], job.skills ?? []),
     });
   }
   const applications = await Application.insertMany(applicationDocs);
@@ -858,6 +871,18 @@ async function seed() {
   }
   const enrollments = await Enrollment.insertMany(enrollmentDocs);
   console.log(`   ✅ Created ${enrollments.length} enrollments`);
+
+  // Course counters reflect the enrollments that actually exist.
+  for (const course of courses) {
+    const rows = enrollments.filter((e) => e.courseId.toString() === course._id.toString());
+    await Course.updateOne(
+      { _id: course._id },
+      {
+        enrollmentCount: rows.length,
+        completionCount: rows.filter((e) => e.status === "completed").length,
+      },
+    );
+  }
 
   /* ────────────────────── 9. CONNECTIONS (friends + follows) ────────────────────── */
   console.log("🤝 Creating connections...");

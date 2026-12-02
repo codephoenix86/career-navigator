@@ -4,7 +4,6 @@ import { Enrollment } from "../models/enrollment.model.js";
 import { User } from "../models/user.model.js";
 import { AppError } from "./auth.service.js";
 import { notificationService } from "./notification.service.js";
-import { CATALOG_COURSE_SEED_TEMPLATES } from "../data/catalog-course-seeds.js";
 
 export interface CatalogListQuery {
   keyword?: string | undefined;
@@ -14,26 +13,7 @@ export interface CatalogListQuery {
 }
 
 class StudentCourseService {
-  /** If there are no published courses but a mentor exists, insert demo catalog rows. */
-  async ensureCatalogSeeded(): Promise<void> {
-    const published = await Course.countDocuments({ isPublished: true });
-    if (published > 0) return;
-
-    const mentor = await User.findOne({ role: "mentor" }).select("_id").lean();
-    if (!mentor) return;
-
-    for (const tmpl of CATALOG_COURSE_SEED_TEMPLATES) {
-      await Course.create({
-        ...tmpl,
-        mentorId: mentor._id,
-        isPublished: true,
-        publishedAt: new Date(),
-      });
-    }
-  }
-
   async listCatalog(studentId: string, query: CatalogListQuery) {
-    await this.ensureCatalogSeeded();
 
     const filter: Record<string, unknown> = { isPublished: true };
 
@@ -109,7 +89,6 @@ class StudentCourseService {
   }
 
   async getCatalogCourse(studentId: string, courseId: string) {
-    await this.ensureCatalogSeeded();
 
     if (!Types.ObjectId.isValid(courseId)) {
       throw new AppError(400, "Invalid course id");
@@ -173,7 +152,6 @@ class StudentCourseService {
   }
 
   async enroll(studentId: string, courseId: string) {
-    await this.ensureCatalogSeeded();
 
     if (!Types.ObjectId.isValid(courseId)) {
       throw new AppError(400, "Invalid course id");
@@ -294,7 +272,6 @@ class StudentCourseService {
   }
 
   async listMyEnrollments(studentId: string) {
-    await this.ensureCatalogSeeded();
 
     const rows = await Enrollment.find({
       studentId,

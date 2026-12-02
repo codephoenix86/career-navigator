@@ -506,7 +506,7 @@ export const getCourses = async (
           .map((f) => f.trim())
           .filter(Boolean)
       : undefined;
-    const data = studentContentService.getCourses(fields);
+    const data = await studentContentService.getCourses(fields);
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     console.error(error);

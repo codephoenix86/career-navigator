@@ -42,7 +42,8 @@ export interface StudentDashboardStats {
     applicationsSubmitted: number;
     interviewsScheduled: number;
     profileViews: number;
-    matchScore: number;
+    /** Average fit across applied jobs; null when there are none to average. */
+    matchScore: number | null;
   };
 }
 

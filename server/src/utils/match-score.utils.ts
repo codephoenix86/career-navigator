@@ -1,48 +1,59 @@
+import { canonicalSkillKey } from "./skill-taxonomy.js";
+
+export interface SkillMatchResult {
+  /** 0–100, rounded: share of the job's required skills the student has. */
+  score: number;
+  /** Required skills the student has (job's spelling). */
+  matchedSkills: string[];
+  /** Required skills the student lacks (job's spelling). */
+  missingSkills: string[];
+  /** matched / required, 0–1 (unrounded). */
+  coverageRatio: number;
+}
+
 /**
- * Simple overlap-based match score (0–100) between student skills and job skills.
+ * The single skill-matching formula used everywhere on the server.
+ *
+ * - Score = matched required skills / total required skills × 100.
+ *   Extra student skills never lower the score.
+ * - Skills are compared by canonical key, so aliases match ("React.js" = "React")
+ *   but substrings never do ("Java" ≠ "JavaScript").
+ * - No artificial floor: zero overlap means 0.
  */
+export function computeSkillMatch(
+  studentSkills: string[],
+  requiredSkills: string[],
+): SkillMatchResult {
+  const required = new Map<string, string>();
+  for (const skill of requiredSkills) {
+    const key = canonicalSkillKey(skill);
+    if (key && !required.has(key)) required.set(key, skill.trim());
+  }
+
+  if (required.size === 0) {
+    return { score: 0, matchedSkills: [], missingSkills: [], coverageRatio: 0 };
+  }
+
+  const have = new Set(studentSkills.map(canonicalSkillKey).filter(Boolean));
+  const matchedSkills: string[] = [];
+  const missingSkills: string[] = [];
+  for (const [key, label] of required) {
+    (have.has(key) ? matchedSkills : missingSkills).push(label);
+  }
+
+  const coverageRatio = matchedSkills.length / required.size;
+  return {
+    score: Math.round(coverageRatio * 100),
+    matchedSkills,
+    missingSkills,
+    coverageRatio,
+  };
+}
+
+/** Convenience wrapper returning only the 0–100 score. */
 export function computeMatchScore(
   studentSkills: string[],
   jobSkills: string[],
 ): number {
-  if (jobSkills.length === 0) return 0;
-  const norm = (s: string) => s.trim().toLowerCase();
-  const set = new Set(studentSkills.map(norm));
-  let overlap = 0;
-  for (const j of jobSkills) {
-    if (set.has(norm(j))) overlap += 1;
-  }
-  const base = Math.round((overlap / jobSkills.length) * 100);
-  return Math.min(100, Math.max(40, base || 45));
-}
-
-/**
- * Derive stable sub-scores for recruiter applicant cards from the stored match score.
- * Uses a deterministic seed (e.g. application id) so values do not flicker between requests.
- */
-export function stableMatchBreakdown(
-  matchScore: number,
-  seed: string,
-): {
-  skillMatch: number;
-  experienceMatch: number;
-  educationMatch: number;
-} {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) {
-    h = (Math.imul(31, h) + seed.charCodeAt(i)) | 0;
-  }
-  const u = (n: number) => ((h >>> n) & 0xff) / 255;
-  const jitter = (range: number, shift: number) =>
-    Math.round((u(shift) - 0.5) * 2 * range);
-  const skillMatch = Math.min(100, Math.max(40, matchScore + jitter(6, 3)));
-  const experienceMatch = Math.min(
-    100,
-    Math.max(40, matchScore - 4 + jitter(8, 7)),
-  );
-  const educationMatch = Math.min(
-    100,
-    Math.max(40, matchScore + 2 + jitter(7, 11)),
-  );
-  return { skillMatch, experienceMatch, educationMatch };
+  return computeSkillMatch(studentSkills, jobSkills).score;
 }

@@ -60,14 +60,18 @@ export interface StudentRoadmapData {
   summary: StudentRoadmapSummary;
 }
 
+/** A published platform course recommended for the student's interest fields. */
 export interface StudentCourse {
-  id: number;
+  id: string;
   title: string;
-  provider: string;
-  duration: string;
+  shortDescription: string;
   level: string;
-  url: string;
-  tags?: string[];
+  duration: string;
+  category: string;
+  skills: string[];
+  /** Course skills that match the selected interest fields. */
+  matchedSkills: string[];
+  instructor: string | null;
 }
 
 interface StudentJobsResponse {

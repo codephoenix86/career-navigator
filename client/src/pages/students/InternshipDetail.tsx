@@ -90,6 +90,8 @@ const InternshipDetail = () => {
       }
 
       try {
+        let resolved: InternshipDetailRecord | null = state?.internship ?? null;
+
         if (!state?.internship) {
           // Try DB-backed job detail first (works for recruiter/seed jobs when logged in).
           const dbJob = await studentPortalService
@@ -113,23 +115,25 @@ const InternshipDetail = () => {
             .catch(() => null);
 
           if (dbJob) {
-            setInternship(dbJob);
+            resolved = dbJob;
           } else {
             const combined = await combinedInternshipsService.list({ limit: 200 });
-            setInternship(combined.items.find((x) => x.id === id) ?? null);
+            resolved = combined.items.find((x) => x.id === id) ?? null;
           }
+          setInternship(resolved);
         }
 
         const combined = await combinedInternshipsService.list({ limit: 60 });
         setSimilar(combined.items.filter((item) => item.id !== id).slice(0, 3));
 
-        // Load match data if user is student
-        if (user?.role === "student" && id) {
+        // Load match data if user is student. Pass the listing's skills so scraped
+        // (non-database) internships can be scored too.
+        if (user?.role === "student" && id && resolved) {
           setIsLoadingMatch(true);
           try {
             const [matchResult, suggestionsResult] = await Promise.all([
-              getMatch(user._id, id),
-              getSuggestions(user._id, id)
+              getMatch(user._id, id, resolved.skills),
+              getSuggestions(user._id, id, resolved.skills)
             ]);
             setMatchData(matchResult);
             setSuggestions(suggestionsResult);
@@ -370,14 +374,12 @@ const InternshipDetail = () => {
                             </CardHeader>
                             <CardContent className="pt-0">
                               <Button variant="outline" size="sm" asChild>
-                                <a
-                                  href={`/courses/${course.link}`}
-                                  target="_blank"
-                                  rel="noreferrer"
+                                <Link
+                                  to={`/student/courses/${course._id}`}
                                   className="inline-flex items-center gap-1"
                                 >
                                   View course <ExternalLink className="h-3 w-3" />
-                                </a>
+                                </Link>
                               </Button>
                             </CardContent>
                           </Card>

@@ -1,12 +1,10 @@
 import { User, type IParsedResume } from "../models/user.model.js";
 import { AppError } from "./auth.service.js";
+import { computeStudentProfileCompletion } from "../utils/profile-completion.utils.js";
 import {
   parseResumeFile,
   type ParsedResumeResult,
 } from "./resume-parser.service.js";
-
-const hasValue = (value: string | null | undefined): boolean =>
-  typeof value === "string" && value.trim().length > 0;
 
 class StudentProfileService {
   private recomputeProfileCompletion(user: {
@@ -19,23 +17,7 @@ class StudentProfileService {
     resumeUrl: string | null;
     profileCompletion: number;
   }): void {
-    const basicInfoComplete =
-      hasValue(user.name) &&
-      hasValue(user.college) &&
-      hasValue(user.branch) &&
-      hasValue(user.location);
-    const skillsComplete = user.studentSkills.length > 0;
-    const resumeComplete = hasValue(user.resumeUrl);
-    const projectsComplete = user.studentProjects.length > 0;
-
-    const completedCount = [
-      basicInfoComplete,
-      skillsComplete,
-      resumeComplete,
-      projectsComplete,
-    ].filter(Boolean).length;
-
-    user.profileCompletion = Math.round((completedCount / 4) * 100);
+    user.profileCompletion = computeStudentProfileCompletion(user);
   }
 
   async getProfile(studentId: string) {

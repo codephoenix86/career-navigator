@@ -14,6 +14,7 @@ export interface InternshipRecord {
   applicants: number;
   matchScore?: number;
   applyUrl?: string;
+  description?: string;
   source: string;
 }
 
@@ -33,6 +34,18 @@ const makeId = (input: string): string =>
     .slice(0, 80);
 
 const safeText = (value?: string): string => (value ?? "").trim();
+
+/** Collapse runs of whitespace (Internshala markup is heavily indented). */
+const cleanText = (value?: string): string =>
+  (value ?? "").replace(/\s+/g, " ").trim();
+
+/** Infer work type from Internshala's location label, e.g. "Work from home", "Pune (Hybrid)". */
+const inferWorkType = (location: string): "Remote" | "Hybrid" | "On-site" => {
+  const lower = location.toLowerCase();
+  if (lower.includes("hybrid")) return "Hybrid";
+  if (lower.includes("work from home") || lower.includes("remote")) return "Remote";
+  return "On-site";
+};
 
 const DEVELOPMENT_KEYWORDS = [
   "developer",
@@ -147,26 +160,33 @@ const scrapeInternshalaPage = async (url: string): Promise<InternshipRecord[]> =
       "Unknown Company";
     const locationValues = card
       .find(".locations a, .location_link")
-      .map((__, node) => safeText($(node).text()))
+      .map((__, node) => cleanText($(node).text()))
       .get()
       .filter(Boolean);
     const location =
-      locationValues.length > 0 ? locationValues.join(", ") : "Remote";
+      locationValues.length > 0
+        ? locationValues.join(", ")
+        : cleanText(card.find(".locations").first().text()) || "Remote";
     const stipend =
-      safeText(card.find(".stipend").first().text()) || "Not disclosed";
+      cleanText(card.find(".stipend").first().text()) || "Not disclosed";
+    // Current markup: <div class="row-1-item"><i class="ic-16-calendar"></i><span>3 Months</span></div>
+    // Older markup used .other_detail_item .item_body — keep it as a fallback.
     const duration =
-      safeText(card.find(".other_detail_item .item_body").first().text()) ||
+      cleanText(card.find(".row-1-item:has(.ic-16-calendar)").first().text()) ||
+      cleanText(card.find(".other_detail_item .item_body").first().text()) ||
       "Not specified";
     const postedDate =
-      safeText(card.find(".status-success").first().text()) ||
-      safeText(card.find(".status-info").first().text()) ||
+      cleanText(card.find(".status-success").first().text()) ||
+      cleanText(card.find(".status-info").first().text()) ||
       "Recently posted";
+    // Current markup: .job_skills .job_skill; older markup: .round_tabs_container .round_tabs
     const skills = card
-      .find(".round_tabs_container .round_tabs")
-      .map((__, node) => safeText($(node).text()))
+      .find(".job_skills .job_skill, .round_tabs_container .round_tabs")
+      .map((__, node) => cleanText($(node).text()))
       .get()
       .filter(Boolean)
       .slice(0, 8);
+    const description = cleanText(card.find(".about_job .text").first().text());
 
     const href =
       card.find("a.job-title-href").attr("href") ??
@@ -186,7 +206,8 @@ const scrapeInternshalaPage = async (url: string): Promise<InternshipRecord[]> =
       title,
       company,
       location,
-      type: location.toLowerCase().includes("remote") ? "Remote" : "On-site",
+      // The "(Hybrid)" marker sits outside the location links, so read the whole block.
+      type: inferWorkType(cleanText(card.find(".locations").first().text()) || location),
       duration,
       stipend,
       skills,
@@ -197,6 +218,9 @@ const scrapeInternshalaPage = async (url: string): Promise<InternshipRecord[]> =
 
     if (applyUrl) {
       internship.applyUrl = applyUrl;
+    }
+    if (description) {
+      internship.description = description;
     }
 
     records.push(internship);

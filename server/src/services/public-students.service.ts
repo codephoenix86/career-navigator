@@ -1,4 +1,5 @@
 import { User } from "../models/user.model.js";
+import { ProfileView } from "../models/profile-view.model.js";
 
 export type PublicStudentCard = {
   id: string;
@@ -210,6 +211,28 @@ class PublicStudentsService {
     }
 
     return { student: out };
+  }
+
+  /**
+   * Record that a signed-in user viewed a student's profile. Counted at most once
+   * per viewer per UTC day; students viewing their own profile are ignored.
+   */
+  async recordProfileView(
+    studentId: string,
+    viewer: { userId: string; role: "student" | "mentor" | "recruiter" },
+  ): Promise<void> {
+    if (viewer.userId === studentId) return;
+
+    const day = new Date().toISOString().slice(0, 10);
+    const result = await ProfileView.updateOne(
+      { studentId, viewerId: viewer.userId, day },
+      { $setOnInsert: { viewerRole: viewer.role } },
+      { upsert: true },
+    );
+
+    if (result.upsertedCount > 0) {
+      await User.updateOne({ _id: studentId, role: "student" }, { $inc: { profileViews: 1 } });
+    }
   }
 }
 

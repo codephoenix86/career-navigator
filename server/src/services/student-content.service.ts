@@ -1,9 +1,6 @@
 import { User } from "../models/user.model.js";
 import { AppError } from "./auth.service.js";
 import {
-  SKILL_QUESTION_BANK,
-  type SkillQuestionSeed,
-  type SkillQuestionType,
   ROADMAP_FIELD_TEMPLATES,
   TRENDING_ROADMAP_FIELDS,
 } from "../data/student-content.seed.js";
@@ -34,88 +31,7 @@ FIELD_SKILLS["Machine Learning"] = FIELD_SKILLS["AI/ML"]!;
 FIELD_SKILLS["Mobile"] = FIELD_SKILLS["Mobile Development"]!;
 FIELD_SKILLS["Cloud"] = FIELD_SKILLS["Cloud Computing"]!;
 
-function shuffle<T>(items: T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j]!, copy[i]!];
-  }
-  return copy;
-}
-
-function normalize(text: string): string {
-  return text.trim().toLowerCase();
-}
-
 class StudentContentService {
-  getQuiz(skill: string | undefined, requestedCount: number | undefined) {
-    const count = Math.max(15, Math.min(25, requestedCount ?? 15));
-    const normalizedSkill = normalize(skill ?? "");
-
-    if (!normalizedSkill) {
-      throw new AppError(400, "Skill/topic is required");
-    }
-
-    const tokens = normalizedSkill
-      .split(/\s+/g)
-      .map((t) => t.trim())
-      .filter(Boolean);
-
-    const bySkill = SKILL_QUESTION_BANK.filter((q) => {
-      const tags = q.tags.map(normalize);
-      if (tags.includes(normalizedSkill)) return true;
-      return tokens.some((token) => tags.some((tag) => tag.includes(token)));
-    });
-
-    const basePool = bySkill.length > 0 ? bySkill : SKILL_QUESTION_BANK;
-
-    const byType = new Map<SkillQuestionType, SkillQuestionSeed[]>();
-    for (const q of basePool) {
-      const list = byType.get(q.type) ?? [];
-      list.push(q);
-      byType.set(q.type, list);
-    }
-
-    const selected: SkillQuestionSeed[] = [];
-    const selectedIds = new Set<number>();
-
-    // Include at least one question from each available type.
-    for (const type of ["concept", "code", "debug", "scenario"] as const) {
-      const group = byType.get(type) ?? [];
-      if (group.length === 0) continue;
-      const pick = shuffle(group)[0];
-      if (pick && !selectedIds.has(pick.id)) {
-        selected.push(pick);
-        selectedIds.add(pick.id);
-      }
-    }
-
-    for (const q of shuffle(basePool)) {
-      if (selected.length >= count) break;
-      if (selectedIds.has(q.id)) continue;
-      selected.push(q);
-      selectedIds.add(q.id);
-    }
-
-    // Fallback to full bank if topic pool is smaller than required count.
-    for (const q of shuffle(SKILL_QUESTION_BANK)) {
-      if (selected.length >= count) break;
-      if (selectedIds.has(q.id)) continue;
-      selected.push(q);
-      selectedIds.add(q.id);
-    }
-
-    return {
-      questions: selected.slice(0, count).map((q, idx) => ({
-        id: idx + 1,
-        question: q.question,
-        options: q.options,
-        correct: q.correct,
-        type: q.type,
-      })),
-    };
-  }
-
   /**
    * Published platform courses relevant to the student's interest fields, ranked by
    * how many of the field's key skills each course teaches. Without fields, the

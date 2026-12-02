@@ -31,14 +31,6 @@ export interface StudentApplication {
   matchScore: number;
 }
 
-export interface StudentQuizQuestion {
-  id: number;
-  question: string;
-  options: string[];
-  correct: number;
-  type: "concept" | "code" | "debug" | "scenario";
-}
-
 export interface StudentRoadmapTask {
   id: string;
   title: string;
@@ -84,10 +76,6 @@ interface StudentJobDetailResponse {
 
 interface StudentApplicationsResponse {
   applications: StudentApplication[];
-}
-
-interface StudentQuizResponse {
-  questions: StudentQuizQuestion[];
 }
 
 interface StudentRoadmapResponse {
@@ -151,21 +139,6 @@ export const studentPortalService = {
     return data.data.applications;
   },
 
-  getQuiz: async (params: {
-    skill: string;
-    count: number;
-  }): Promise<StudentQuizQuestion[]> => {
-    const { data } = await api.get<ApiEnvelope<StudentQuizResponse>>(
-      "/student/content/quiz",
-      {
-        params: {
-          skill: params.skill,
-          count: params.count,
-        },
-      },
-    );
-    return data.data.questions;
-  },
 
   getRoadmap: async (fields?: string[]): Promise<StudentRoadmapData> => {
     const { data } = await api.get<ApiEnvelope<StudentRoadmapResponse>>(

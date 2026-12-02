@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import SkillList from "@/components/SkillList";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -365,18 +366,7 @@ const DashboardStudents = () => {
                   </p>
                 )}
                 {s.studentSkills.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {s.studentSkills.slice(0, 6).map((skill) => (
-                      <Badge key={skill} variant="secondary">
-                        {skill}
-                      </Badge>
-                    ))}
-                    {s.studentSkills.length > 6 && (
-                      <Badge variant="outline">
-                        +{s.studentSkills.length - 6}
-                      </Badge>
-                    )}
-                  </div>
+                  <SkillList skills={s.studentSkills} verified={s.verifiedSkills} limit={6} size="sm" />
                 )}
               </CardContent>
             </Card>

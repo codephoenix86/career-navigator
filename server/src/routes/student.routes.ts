@@ -18,7 +18,10 @@ import {
   patchStudentProfile,
   postResumeUpload,
   postParseResume,
-  getQuiz,
+  listAssessmentTopics,
+  startAssessment,
+  submitAssessment,
+  listAssessmentHistory,
   getRoadmap,
   patchRoadmapTask,
   getCourses,
@@ -68,7 +71,10 @@ router.post(
 );
 router.post("/resume/parse", postParseResume);
 
-router.get("/content/quiz", getQuiz);
+router.get("/assessments/topics", listAssessmentTopics);
+router.get("/assessments/history", listAssessmentHistory);
+router.post("/assessments", startAssessment);
+router.post("/assessments/:attemptId/submit", submitAssessment);
 router.get("/content/roadmap", getRoadmap);
 router.patch("/content/roadmap/tasks/:taskId", patchRoadmapTask);
 router.get("/content/courses", getCourses);

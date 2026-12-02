@@ -11,6 +11,9 @@ import { Application } from "../models/application.model.js";
 import { Enrollment } from "../models/enrollment.model.js";
 import { Notification } from "../models/notification.model.js";
 import { Connection } from "../models/connection.model.js";
+import { SavedJob } from "../models/saved-job.model.js";
+import { AssessmentResult } from "../models/assessment-result.model.js";
+import { ProfileView } from "../models/profile-view.model.js";
 import { computeMatchScore } from "../utils/match-score.utils.js";
 import { computeStudentProfileCompletion } from "../utils/profile-completion.utils.js";
 
@@ -526,6 +529,9 @@ async function seed() {
     Enrollment.deleteMany({}),
     Notification.deleteMany({}),
     Connection.deleteMany({}),
+    SavedJob.deleteMany({}),
+    AssessmentResult.deleteMany({}),
+    ProfileView.deleteMany({}),
   ]);
   console.log("✅ All collections cleared\n");
 

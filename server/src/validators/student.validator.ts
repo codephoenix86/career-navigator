@@ -71,3 +71,12 @@ export const catalogCourseListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
 });
+
+export const startAssessmentBodySchema = z.object({
+  topic: z.string().trim().min(1).max(40),
+  count: z.coerce.number().int().min(1).max(50).optional(),
+});
+
+export const submitAssessmentBodySchema = z.object({
+  answers: z.array(z.number().int().min(0).max(10).nullable()).max(50),
+});

@@ -46,6 +46,8 @@ export interface IUser {
   semester: string | null;
   experienceSummary: string | null;
   studentSkills: string[];
+  /** Skills proven by passing a platform assessment (STU-15). */
+  verifiedSkills: Array<{ skill: string; score: number; verifiedAt: Date; resultId: Types.ObjectId }>;
   studentProjects: string[];
   achievements: string[];
   targetJobRole: string | null;
@@ -190,6 +192,20 @@ const userSchema = new Schema<IUser>(
     },
     studentSkills: {
       type: [String],
+      default: [],
+    },
+    verifiedSkills: {
+      type: [
+        new Schema(
+          {
+            skill: { type: String, required: true, trim: true },
+            score: { type: Number, required: true, min: 0, max: 100 },
+            verifiedAt: { type: Date, required: true },
+            resultId: { type: Schema.Types.ObjectId, ref: "AssessmentResult", required: true },
+          },
+          { _id: false },
+        ),
+      ],
       default: [],
     },
     studentProjects: {

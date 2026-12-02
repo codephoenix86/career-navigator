@@ -6,6 +6,7 @@ import { studentSkillGapService } from "../services/student-skill-gap.service.js
 import { studentProfileService } from "../services/student-profile.service.js";
 import { studentContentService } from "../services/student-content.service.js";
 import { studentSavedJobService } from "../services/student-saved-job.service.js";
+import { studentAssessmentService } from "../services/student-assessment.service.js";
 import { notificationService } from "../services/notification.service.js";
 import { User } from "../models/user.model.js";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
@@ -16,6 +17,8 @@ import {
   parseResumeBodySchema,
   saveJobBodySchema,
   withdrawApplicationBodySchema,
+  startAssessmentBodySchema,
+  submitAssessmentBodySchema,
 } from "../validators/student.validator.js";
 import { formatRelativeTime } from "../utils/time.utils.js";
 
@@ -505,27 +508,6 @@ export const postParseResume = async (
   }
 };
 
-export const getQuiz = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const skill = routeParam(
-      req.query["skill"] as string | string[] | undefined,
-    );
-    const rawCount = routeParam(
-      req.query["count"] as string | string[] | undefined,
-    );
-    const count = rawCount ? Number(rawCount) : undefined;
-    const data = studentContentService.getQuiz(skill, count);
-    sendSuccess(res, 200, "OK", data);
-  } catch (error) {
-    if (error instanceof AppError) {
-      sendError(res, error.statusCode, error.message);
-      return;
-    }
-    console.error(error);
-    sendError(res, 500, "Failed to load quiz");
-  }
-};
-
 export const getRoadmap = async (
   req: Request,
   res: Response,
@@ -668,5 +650,69 @@ export const markAllNotificationsRead = async (
   } catch (error) {
     console.error(error);
     sendError(res, 500, "Failed to update notifications");
+  }
+};
+
+// ── Skill assessments (STU-13/14) ─────────────────────
+
+function sendAppError(res: Response, error: unknown, fallback: string): void {
+  if (error instanceof AppError) {
+    sendError(res, error.statusCode, error.message);
+    return;
+  }
+  console.error(error);
+  sendError(res, 500, fallback);
+}
+
+export const listAssessmentTopics = async (req: Request, res: Response): Promise<void> => {
+  try {
+    sendSuccess(res, 200, "OK", await studentAssessmentService.listTopics(req.user!.userId));
+  } catch (error) {
+    sendAppError(res, error, "Failed to load assessment topics");
+  }
+};
+
+export const startAssessment = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = startAssessmentBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid request", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const data = await studentAssessmentService.start(
+      req.user!.userId,
+      parsed.data.topic,
+      parsed.data.count,
+    );
+    sendSuccess(res, 201, "Assessment started", data);
+  } catch (error) {
+    sendAppError(res, error, "Failed to start assessment");
+  }
+};
+
+export const submitAssessment = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const attemptId = routeParam(req.params["attemptId"]);
+    const parsed = submitAssessmentBodySchema.safeParse(req.body ?? {});
+    if (!attemptId || !parsed.success) {
+      sendError(res, 400, "Invalid submission");
+      return;
+    }
+    const data = await studentAssessmentService.submit(
+      req.user!.userId,
+      attemptId,
+      parsed.data.answers,
+    );
+    sendSuccess(res, 200, "Assessment submitted", data);
+  } catch (error) {
+    sendAppError(res, error, "Failed to submit assessment");
+  }
+};
+
+export const listAssessmentHistory = async (req: Request, res: Response): Promise<void> => {
+  try {
+    sendSuccess(res, 200, "OK", await studentAssessmentService.history(req.user!.userId));
+  } catch (error) {
+    sendAppError(res, error, "Failed to load assessment history");
   }
 };

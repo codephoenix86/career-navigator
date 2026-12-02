@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { X } from "lucide-react";
+import { BadgeCheck, X } from "lucide-react";
 import {
   studentProfileService,
   type StudentProfile,
@@ -392,8 +392,18 @@ const ProfilePage = () => {
 
               <div className="flex flex-wrap gap-2">
                 {selectedSkills.length > 0 ? (
-                  selectedSkills.map((skill) => (
-                    <Badge key={skill} variant="secondary" className="gap-1 pr-1">
+                  selectedSkills.map((skill) => {
+                    const verified = profile?.verifiedSkills?.some(
+                      (v) => v.skill.toLowerCase() === skill.toLowerCase(),
+                    );
+                    return (
+                    <Badge
+                      key={skill}
+                      variant="secondary"
+                      className={verified ? "gap-1 border-accent/30 bg-accent/10 pr-1 text-accent" : "gap-1 pr-1"}
+                      title={verified ? "Verified by a Career Navigator assessment" : undefined}
+                    >
+                      {verified && <BadgeCheck className="h-3.5 w-3.5" aria-label="Verified" />}
                       <span>{skill}</span>
                       <button
                         type="button"
@@ -404,7 +414,8 @@ const ProfilePage = () => {
                         <X className="h-3 w-3" />
                       </button>
                     </Badge>
-                  ))
+                    );
+                  })
                 ) : (
                   <p className="text-xs text-muted-foreground">No skills added yet.</p>
                 )}

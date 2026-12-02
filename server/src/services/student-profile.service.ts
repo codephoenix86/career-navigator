@@ -47,6 +47,11 @@ class StudentProfileService {
       profileCompletion: completion.score,
       completionItems: completion.items,
       studentSkills: user.studentSkills ?? [],
+      verifiedSkills: (user.verifiedSkills ?? []).map((v) => ({
+        skill: v.skill,
+        score: v.score,
+        verifiedAt: v.verifiedAt,
+      })),
       studentProjects: user.studentProjects ?? [],
       achievements: user.achievements ?? [],
       targetJobRole: user.targetJobRole ?? null,

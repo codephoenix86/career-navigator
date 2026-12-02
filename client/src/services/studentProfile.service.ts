@@ -24,6 +24,8 @@ export interface StudentProfile {
   /** Weighted checklist behind profileCompletion (weights sum to 100). */
   completionItems: ProfileCompletionItem[];
   studentSkills: string[];
+  /** Skills proven by passing a platform assessment. */
+  verifiedSkills: Array<{ skill: string; score: number; verifiedAt: string }>;
   studentProjects: string[];
   achievements: string[];
   codingProfiles: {

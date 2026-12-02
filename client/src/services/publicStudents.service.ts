@@ -16,6 +16,7 @@ export type PublicStudentCard = {
   bio?: string;
   experienceSummary?: string;
   studentSkills: string[];
+  verifiedSkills?: string[];
   studentProjects: string[];
   achievements: string[];
   codingProfiles?: {

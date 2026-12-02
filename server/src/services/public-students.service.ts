@@ -11,6 +11,8 @@ export type PublicStudentCard = {
   bio?: string;
   experienceSummary?: string;
   studentSkills: string[];
+  /** Skill names proven via platform assessments. */
+  verifiedSkills: string[];
   studentProjects: string[];
   achievements: string[];
   codingProfiles?: {
@@ -103,6 +105,7 @@ class PublicStudentsService {
             "bio",
             "experienceSummary",
             "studentSkills",
+            "verifiedSkills",
             "studentProjects",
             "achievements",
             "codingProfiles",
@@ -118,6 +121,7 @@ class PublicStudentsService {
         id: u._id.toString(),
         name: u.name,
         studentSkills: u.studentSkills ?? [],
+        verifiedSkills: (u.verifiedSkills ?? []).map((v) => v.skill),
         studentProjects: u.studentProjects ?? [],
         achievements: u.achievements ?? [],
         profileCompletion: u.profileCompletion ?? 0,
@@ -168,6 +172,7 @@ class PublicStudentsService {
           "bio",
           "experienceSummary",
           "studentSkills",
+          "verifiedSkills",
           "studentProjects",
           "achievements",
           "codingProfiles",
@@ -183,6 +188,7 @@ class PublicStudentsService {
       id: doc._id.toString(),
       name: doc.name,
       studentSkills: doc.studentSkills ?? [],
+      verifiedSkills: (doc.verifiedSkills ?? []).map((v) => v.skill),
       studentProjects: doc.studentProjects ?? [],
       achievements: doc.achievements ?? [],
       profileCompletion: doc.profileCompletion ?? 0,

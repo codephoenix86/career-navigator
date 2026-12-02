@@ -3,6 +3,7 @@ import { CheckCircle2, Circle, FileText, GraduationCap, MapPin, Upload } from "l
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import SkillList from "@/components/SkillList";
 import type { StudentProfile } from "@/services/studentProfile.service";
 
 interface ProfileSummaryCardProps {
@@ -169,24 +170,12 @@ const ProfileSummaryCard = ({ profile, onUploadResume, isUploading }: ProfileSum
               Top skills
             </p>
             {topSkills.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                {topSkills.map((skill) => (
-                  <span
-                    key={skill}
-                    className="rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-foreground"
-                  >
-                    {skill}
-                  </span>
-                ))}
-                {profile.studentSkills.length > topSkills.length && (
-                  <Link
-                    to="/student/profile"
-                    className="px-1 py-0.5 text-xs font-medium text-primary hover:underline"
-                  >
-                    +{profile.studentSkills.length - topSkills.length} more
-                  </Link>
-                )}
-              </div>
+              <SkillList
+                skills={profile.studentSkills}
+                verified={(profile.verifiedSkills ?? []).map((v) => v.skill)}
+                limit={8}
+                size="sm"
+              />
             ) : (
               <Link to="/student/profile" className="text-sm font-medium text-primary hover:underline">
                 Add your skills

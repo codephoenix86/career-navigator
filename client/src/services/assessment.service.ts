@@ -1,0 +1,91 @@
+import api from "@/lib/axios";
+
+export type AssessmentQuestionType = "concept" | "code" | "debug" | "scenario";
+
+export interface AssessmentTopic {
+  key: string;
+  label: string;
+  description: string;
+  verifies: string[];
+  questionCount: number;
+  bestScore: number | null;
+  attempts: number;
+  verified: boolean;
+}
+
+export interface AssessmentTopicsResponse {
+  passMark: number;
+  secondsPerQuestion: number;
+  minQuestions: number;
+  maxQuestions: number;
+  topics: AssessmentTopic[];
+}
+
+export interface AssessmentQuestion {
+  index: number;
+  type: AssessmentQuestionType;
+  question: string;
+  options: string[];
+}
+
+export interface AssessmentAttempt {
+  attemptId: string;
+  topic: { key: string; label: string };
+  durationSeconds: number;
+  expiresAt: string;
+  passMark: number;
+  questions: AssessmentQuestion[];
+}
+
+export interface AssessmentReviewItem extends AssessmentQuestion {
+  selected: number | null;
+  correct: number;
+  explanation: string;
+}
+
+export interface AssessmentOutcome {
+  resultId: string;
+  topic: { key: string; label: string };
+  score: number;
+  passed: boolean;
+  passMark: number;
+  correctCount: number;
+  totalQuestions: number;
+  timeSpentSeconds: number;
+  /** Skills verified for the first time by this attempt. */
+  newlyVerified: string[];
+  review: AssessmentReviewItem[];
+}
+
+export interface AssessmentHistoryItem {
+  id: string;
+  topic: string;
+  topicLabel: string;
+  score: number;
+  passed: boolean;
+  correctCount: number;
+  totalQuestions: number;
+  timeSpentSeconds: number;
+  submittedAt: string;
+}
+
+type Envelope<T> = { data: T };
+
+export const assessmentService = {
+  topics: async (): Promise<AssessmentTopicsResponse> =>
+    (await api.get<Envelope<AssessmentTopicsResponse>>("/student/assessments/topics")).data.data,
+
+  start: async (topic: string, count: number): Promise<AssessmentAttempt> =>
+    (await api.post<Envelope<AssessmentAttempt>>("/student/assessments", { topic, count })).data.data,
+
+  submit: async (attemptId: string, answers: Array<number | null>): Promise<AssessmentOutcome> =>
+    (
+      await api.post<Envelope<AssessmentOutcome>>(`/student/assessments/${attemptId}/submit`, {
+        answers,
+      })
+    ).data.data,
+
+  history: async (): Promise<AssessmentHistoryItem[]> =>
+    (await api.get<Envelope<{ results: AssessmentHistoryItem[] }>>("/student/assessments/history")).data
+      .data.results,
+};

@@ -3,6 +3,7 @@ import { recruiterDashboardService } from "../services/recruiter-dashboard.servi
 import { recruiterMarketInsightsService } from "../services/recruiter-market-insights.service.js";
 import {
   recruiterJobService,
+  type RecruiterJobCreateInput,
   type RecruiterJobUpdateInput,
 } from "../services/recruiter-job.service.js";
 import { recruiterApplicantService } from "../services/recruiter-applicant.service.js";
@@ -17,6 +18,7 @@ import {
   patchRecruiterApplicationSchema,
   recruiterProfilePatchSchema,
   applicantsQuerySchema,
+  listJobsQuerySchema,
 } from "../validators/recruiter.validator.js";
 
 function routeParam(
@@ -83,7 +85,12 @@ export const getMarketInsights = async (
 
 export const listJobs = async (req: Request, res: Response): Promise<void> => {
   try {
-    const data = await recruiterJobService.listJobs(req.user!.userId);
+    const parsed = listJobsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid query", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const data = await recruiterJobService.listJobs(req.user!.userId, parsed.data);
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     console.error(error);
@@ -117,14 +124,16 @@ export const postJob = async (req: Request, res: Response): Promise<void> => {
       sendError(res, 400, "Invalid body", parsed.error.flatten().fieldErrors);
       return;
     }
-    const { requirements, ...rest } = parsed.data;
-    const payload = {
-      ...rest,
-      ...(requirements !== undefined ? { requirements } : {}),
-    };
+    const payload = Object.fromEntries(
+      Object.entries(parsed.data).filter(([, v]) => v !== undefined),
+    ) as RecruiterJobCreateInput;
     const data = await recruiterJobService.createJob(req.user!.userId, payload);
-    sendSuccess(res, 201, "Internship published", data);
+    sendSuccess(res, 201, data.status === "draft" ? "Draft saved" : "Internship published", data);
   } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
     console.error(error);
     sendError(res, 500, "Failed to create listing");
   }
@@ -181,6 +190,25 @@ export const closeJob = async (req: Request, res: Response): Promise<void> => {
     }
     console.error(error);
     sendError(res, 500, "Failed to close listing");
+  }
+};
+
+export const deleteJob = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const jobId = routeParam(req.params["jobId"]);
+    if (!jobId) {
+      sendError(res, 400, "Job ID required");
+      return;
+    }
+    const data = await recruiterJobService.deleteJob(req.user!.userId, jobId);
+    sendSuccess(res, 200, data.outcome === "deleted" ? "Listing deleted" : "Listing archived", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to delete listing");
   }
 };
 
@@ -267,6 +295,7 @@ export const patchProfile = async (
     const profilePatch = Object.fromEntries(
       Object.entries(parsed.data).filter(([, v]) => v !== undefined),
     ) as {
+      name?: string;
       companyName?: string;
       companyEmail?: string | null;
     };

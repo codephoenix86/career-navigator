@@ -20,6 +20,9 @@ export interface StudentJobCard {
   postedDate: string;
   applicants: number;
   matchScore: number;
+  applicationDeadline?: string | null;
+  openingsCount?: number;
+  eligibility?: { minCgpa: number | null; allowedBranches: string[] };
 }
 
 export interface StudentApplication {

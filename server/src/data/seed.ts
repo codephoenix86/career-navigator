@@ -678,6 +678,14 @@ async function seed() {
       description: describeRole(title, company, skills),
       requirements: pickN(JOB_REQUIREMENTS, randInt(3, 6)),
       isActive: i < 20, // 5 inactive/closed jobs
+      status: i < 20 ? "active" : "closed",
+      // Most open roles have a deadline 1-6 weeks out; a few run until filled.
+      applicationDeadline: i % 5 === 4 ? null : new Date(Date.now() + randInt(7, 42) * 86_400_000),
+      openingsCount: randInt(1, 4),
+      eligibility: {
+        minCgpa: i % 3 === 0 ? pick([6, 6.5, 7, 7.5]) : null,
+        allowedBranches: i % 4 === 0 ? ["CSE", "IT", "ECE"] : [],
+      },
     });
   }
   const jobs = await Job.insertMany(jobDocs);

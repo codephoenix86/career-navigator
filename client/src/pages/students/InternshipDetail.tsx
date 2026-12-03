@@ -35,6 +35,9 @@ import {
 type InternshipDetailRecord = InternshipJob & {
   description?: string;
   requirements?: string[];
+  applicationDeadline?: string | null;
+  openingsCount?: number;
+  eligibility?: { minCgpa: number | null; allowedBranches: string[] };
 };
 
 interface InternshipLocationState {
@@ -152,6 +155,9 @@ const InternshipDetail = () => {
               matchScore: j.matchScore,
               description: j.description,
               requirements: j.requirements,
+              applicationDeadline: j.applicationDeadline ?? null,
+              openingsCount: j.openingsCount ?? 1,
+              eligibility: j.eligibility ?? { minCgpa: null, allowedBranches: [] },
               applyUrl: undefined,
             }))
             .catch(() => null);
@@ -322,6 +328,40 @@ const InternshipDetail = () => {
 
           <h3 className="font-semibold text-foreground mb-2">Description</h3>
           <p className="text-sm text-muted-foreground mb-6">{description}</p>
+
+          {(internship.applicationDeadline ||
+            (internship.openingsCount ?? 1) > 1 ||
+            internship.eligibility?.minCgpa != null ||
+            (internship.eligibility?.allowedBranches.length ?? 0) > 0) && (
+            <div className="mb-6 grid gap-3 rounded-xl border border-border bg-muted/30 p-4 text-sm sm:grid-cols-2">
+              {internship.applicationDeadline && (
+                <div>
+                  <p className="text-xs text-muted-foreground">Apply by</p>
+                  <p className="font-medium text-foreground">
+                    {new Date(internship.applicationDeadline).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+                  </p>
+                </div>
+              )}
+              {(internship.openingsCount ?? 1) > 1 && (
+                <div>
+                  <p className="text-xs text-muted-foreground">Openings</p>
+                  <p className="font-medium text-foreground">{internship.openingsCount}</p>
+                </div>
+              )}
+              {internship.eligibility?.minCgpa != null && (
+                <div>
+                  <p className="text-xs text-muted-foreground">Minimum CGPA</p>
+                  <p className="font-medium text-foreground">{internship.eligibility.minCgpa}</p>
+                </div>
+              )}
+              {(internship.eligibility?.allowedBranches.length ?? 0) > 0 && (
+                <div>
+                  <p className="text-xs text-muted-foreground">Open to branches</p>
+                  <p className="font-medium text-foreground">{internship.eligibility!.allowedBranches.join(", ")}</p>
+                </div>
+              )}
+            </div>
+          )}
 
           <h3 className="font-semibold text-foreground mb-2">Requirements</h3>
           <ul className="space-y-1.5 mb-6">

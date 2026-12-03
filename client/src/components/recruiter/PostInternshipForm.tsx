@@ -5,6 +5,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   recruiterPortalService,
   type CreateRecruiterJobPayload,
@@ -32,7 +34,31 @@ const normalizeType = (
   return "";
 };
 
+const BRANCH_OPTIONS = [
+  "CSE",
+  "IT",
+  "ECE",
+  "EEE",
+  "Mechanical",
+  "Civil",
+  "Chemical",
+  "AI & Data Science",
+  "MBA",
+  "Design",
+];
+
+/** yyyy-mm-dd for <input type="date"> in local time. */
+const toDateInput = (iso: string | null): string => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+const todayInput = (): string => toDateInput(new Date(Date.now() + 86_400_000).toISOString());
+
 const PostInternshipForm = () => {
+  const queryClient = useQueryClient();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -49,6 +75,10 @@ const PostInternshipForm = () => {
     skills: string;
     description: string;
     requirements: string;
+    deadline: string;
+    openings: string;
+    minCgpa: string;
+    branches: string[];
   }>({
     title: "",
     company: "",
@@ -59,7 +89,12 @@ const PostInternshipForm = () => {
     skills: "",
     description: "",
     requirements: "",
+    deadline: "",
+    openings: "1",
+    minCgpa: "",
+    branches: [],
   });
+  const [currentStatus, setCurrentStatus] = useState<string | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingJob, setIsLoadingJob] = useState(false);
@@ -83,7 +118,12 @@ const PostInternshipForm = () => {
           requirements: Array.isArray(job.requirements)
             ? job.requirements.join(", ")
             : "",
+          deadline: toDateInput(job.applicationDeadline),
+          openings: String(job.openingsCount ?? 1),
+          minCgpa: job.eligibility?.minCgpa != null ? String(job.eligibility.minCgpa) : "",
+          branches: job.eligibility?.allowedBranches ?? [],
         });
+        setCurrentStatus(job.status);
       } catch (e) {
         console.error("Failed to load listing for edit:", e);
         toast({
@@ -100,7 +140,7 @@ const PostInternshipForm = () => {
     void loadExistingJob();
   }, [editingJobId, navigate, toast]);
 
-  const submitListing = async (): Promise<void> => {
+  const submitListing = async (mode: "publish" | "draft" | "save"): Promise<void> => {
     if (!form.type) {
       toast({
         title: "Select internship type",
@@ -120,6 +160,23 @@ const PostInternshipForm = () => {
       return;
     }
 
+    const openings = Number.parseInt(form.openings, 10);
+    if (!Number.isFinite(openings) || openings < 1) {
+      toast({ title: "Openings must be at least 1", variant: "destructive" });
+      return;
+    }
+    const minCgpa = form.minCgpa.trim() === "" ? null : Number.parseFloat(form.minCgpa);
+    if (minCgpa !== null && (Number.isNaN(minCgpa) || minCgpa < 0 || minCgpa > 10)) {
+      toast({ title: "Minimum CGPA must be between 0 and 10", variant: "destructive" });
+      return;
+    }
+    // Deadline is the end of the chosen day, local time.
+    const deadlineIso = form.deadline ? new Date(`${form.deadline}T23:59:59`).toISOString() : null;
+    if (mode === "publish" && deadlineIso && new Date(deadlineIso) <= new Date()) {
+      toast({ title: "Pick a future deadline", variant: "destructive" });
+      return;
+    }
+
     const payload: CreateRecruiterJobPayload = {
       title: form.title.trim(),
       company: form.company.trim(),
@@ -132,23 +189,27 @@ const PostInternshipForm = () => {
       requirements: form.requirements
         ? splitCsv(form.requirements)
         : undefined,
+      applicationDeadline: deadlineIso,
+      openingsCount: openings,
+      eligibility: { minCgpa, allowedBranches: form.branches },
+      ...(mode === "publish" ? { status: "active" as const } : mode === "draft" ? { status: "draft" as const } : {}),
     };
 
     try {
       setIsSubmitting(true);
       if (editingJobId) {
         await recruiterPortalService.updateJob(editingJobId, payload);
-        toast({ title: "Listing updated" });
+        toast({ title: mode === "publish" ? "Listing published" : mode === "draft" ? "Saved as draft" : "Listing updated" });
       } else {
         await recruiterPortalService.createJob(payload);
-        toast({ title: "Internship published" });
+        toast({ title: mode === "draft" ? "Draft saved" : "Internship published" });
       }
+      await queryClient.invalidateQueries({ queryKey: ["recruiter"] });
       navigate("/recruiter/listings");
     } catch (e) {
-      console.error("Failed to submit internship listing:", e);
       toast({
-        title: isEditMode ? "Update failed" : "Publish failed",
-        description: "Please check your inputs and try again.",
+        title: isEditMode ? "Update failed" : mode === "draft" ? "Could not save draft" : "Publish failed",
+        description: getApiErrorMessage(e, "Please check your inputs and try again."),
         variant: "destructive",
       });
     } finally {
@@ -161,7 +222,7 @@ const PostInternshipForm = () => {
       className="glass-card rounded-lg p-6 space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        void submitListing();
+        void submitListing(isEditMode && currentStatus !== "draft" ? "save" : "publish");
       }}
     >
       <h3 className="font-semibold text-foreground">
@@ -291,19 +352,105 @@ const PostInternshipForm = () => {
         />
       </div>
 
-      <Button
-        type="submit"
-        className="gradient-primary text-primary-foreground border-0"
-        disabled={isSubmitting || isLoadingJob}
-      >
-        {isSubmitting
-          ? isEditMode
+      <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-4">
+        <div>
+          <h4 className="text-sm font-semibold text-foreground">Hiring details</h4>
+          <p className="text-xs text-muted-foreground">
+            Deadline and eligibility are enforced when students apply.
+          </p>
+        </div>
+        <div className="grid sm:grid-cols-3 gap-4">
+          <div>
+            <Label htmlFor="deadline">Application deadline (optional)</Label>
+            <Input
+              id="deadline"
+              type="date"
+              className="mt-1"
+              min={todayInput()}
+              value={form.deadline}
+              onChange={(e) => setForm((p) => ({ ...p, deadline: e.target.value }))}
+            />
+          </div>
+          <div>
+            <Label htmlFor="openings">Open positions</Label>
+            <Input
+              id="openings"
+              type="number"
+              min={1}
+              max={1000}
+              className="mt-1"
+              value={form.openings}
+              onChange={(e) => setForm((p) => ({ ...p, openings: e.target.value }))}
+            />
+          </div>
+          <div>
+            <Label htmlFor="minCgpa">Minimum CGPA (optional)</Label>
+            <Input
+              id="minCgpa"
+              type="number"
+              step="0.1"
+              min={0}
+              max={10}
+              placeholder="e.g. 7.0"
+              className="mt-1"
+              value={form.minCgpa}
+              onChange={(e) => setForm((p) => ({ ...p, minCgpa: e.target.value }))}
+            />
+          </div>
+        </div>
+        <div>
+          <Label>Eligible branches (leave empty for all)</Label>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {BRANCH_OPTIONS.map((b) => {
+              const on = form.branches.includes(b);
+              return (
+                <button
+                  key={b}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() =>
+                    setForm((p) => ({
+                      ...p,
+                      branches: on ? p.branches.filter((x) => x !== b) : [...p.branches, b],
+                    }))
+                  }
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    on
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {b}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="submit"
+          className="gradient-primary text-primary-foreground border-0"
+          disabled={isSubmitting || isLoadingJob}
+        >
+          {isSubmitting
             ? "Saving..."
-            : "Publishing..."
-          : isEditMode
-            ? "Save Changes"
-            : "Publish Internship"}
-      </Button>
+            : isEditMode && currentStatus !== "draft"
+              ? "Save Changes"
+              : "Publish Internship"}
+        </Button>
+        {(!isEditMode || currentStatus === "draft") && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting || isLoadingJob}
+            onClick={() => void submitListing("draft")}
+          >
+            Save as draft
+          </Button>
+        )}
+      </div>
     </form>
   );
 };

@@ -1,5 +1,21 @@
 import { z } from "zod";
 
+const lifecycleFields = {
+  status: z.enum(["draft", "active", "closed"]).optional(),
+  applicationDeadline: z
+    .union([z.string().datetime({ offset: true }), z.string().date()])
+    .nullable()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === null ? null : new Date(v))),
+  openingsCount: z.coerce.number().int().min(1).max(1000).optional(),
+  eligibility: z
+    .object({
+      minCgpa: z.number().min(0).max(10).nullable().optional(),
+      allowedBranches: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
+    })
+    .optional(),
+};
+
 export const createRecruiterJobSchema = z.object({
   title: z.string().trim().min(1).max(200),
   company: z.string().trim().min(1).max(120),
@@ -20,6 +36,7 @@ export const createRecruiterJobSchema = z.object({
     .pipe(z.array(z.string()).min(1).max(50)),
   description: z.string().trim().min(1).max(8000),
   requirements: z.array(z.string().trim().min(1)).max(50).optional(),
+  ...lifecycleFields,
 });
 
 export const updateRecruiterJobSchema = z
@@ -34,6 +51,7 @@ export const updateRecruiterJobSchema = z
     description: z.string().trim().min(1).max(8000).optional(),
     requirements: z.array(z.string().trim().min(1)).max(50).optional(),
     isActive: z.boolean().optional(),
+    ...lifecycleFields,
   })
   .strict();
 
@@ -48,8 +66,15 @@ export const patchRecruiterApplicationSchema = z.object({
 });
 
 export const recruiterProfilePatchSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
   companyName: z.string().trim().max(120).optional(),
   companyEmail: z.string().email().max(120).optional().nullable(),
+});
+
+export const listJobsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce.number().int().min(1).max(50).optional().default(10),
+  status: z.enum(["all", "draft", "active", "closed", "expired", "archived"]).optional().default("all"),
 });
 
 export const applicantsQuerySchema = z.object({

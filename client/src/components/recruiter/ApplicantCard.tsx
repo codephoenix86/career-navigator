@@ -12,6 +12,7 @@ import {
 import { toast } from "@/components/ui/use-toast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { resolveFileUrl } from "@/lib/url";
 import { Mail, BriefcaseBusiness } from "lucide-react";
 
 interface ApplicantCardProps {
@@ -70,7 +71,7 @@ const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
       return;
     }
 
-    const w = window.open(applicant.resumeUrl, "_blank", "noopener,noreferrer");
+    const w = window.open(resolveFileUrl(applicant.resumeUrl) ?? applicant.resumeUrl, "_blank", "noopener,noreferrer");
     if (!w) {
       toast({
         title: "Could not open resume",

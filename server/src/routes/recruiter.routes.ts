@@ -8,6 +8,7 @@ import {
   postJob,
   patchJob,
   closeJob,
+  deleteJob,
   listApplicants,
   patchApplication,
   getProfile,
@@ -29,6 +30,7 @@ router.get("/jobs/:jobId", getJob);
 router.post("/jobs", postJob);
 router.patch("/jobs/:jobId", patchJob);
 router.patch("/jobs/:jobId/close", closeJob);
+router.delete("/jobs/:jobId", deleteJob);
 
 router.get("/applicants", listApplicants);
 router.patch("/applications/:applicationId", patchApplication);

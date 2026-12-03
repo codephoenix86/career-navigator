@@ -40,10 +40,28 @@ export interface RespondInterviewPayload {
 }
 
 export interface EvaluateInterviewPayload {
+  sessionId?: string;
   question: string;
   studentResponse: string;
   expectedTopics?: string[];
   jobContext?: string;
+}
+
+export interface InterviewSessionHistoryItem {
+  id: string;
+  sessionId: string;
+  jobContext: string;
+  questions: string[];
+  responses: string[];
+  evaluations: Array<{
+    score: number;
+    feedback: string;
+    strongPoints: string[];
+    improvementAreas: string[];
+    suggestedAnswerOutline: string;
+  }>;
+  overallScore: number;
+  completedAt: string;
 }
 
 export const mockInterviewService = {
@@ -75,5 +93,12 @@ export const mockInterviewService = {
       payload,
     );
     return data.data;
+  },
+
+  getHistory: async (): Promise<InterviewSessionHistoryItem[]> => {
+    const { data } = await api.get<
+      ApiEnvelope<{ sessions: InterviewSessionHistoryItem[] }>
+    >("/student/interview/history");
+    return data.data.sessions;
   },
 };

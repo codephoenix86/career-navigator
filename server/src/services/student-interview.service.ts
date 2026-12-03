@@ -1,4 +1,8 @@
 import { Types } from "mongoose";
+import {
+  InterviewSession,
+  type IInterviewEvaluationItem,
+} from "../models/interview-session.model.js";
 import { Job } from "../models/job.model.js";
 import { User } from "../models/user.model.js";
 import { callAIWithFallback } from "./ai-client.service.js";
@@ -71,6 +75,27 @@ export interface StartInterviewInput {
   totalRounds?: number | undefined;
 }
 
+export interface InterviewSessionHistoryItem {
+  id: string;
+  sessionId: string;
+  jobContext: string;
+  questions: string[];
+  responses: string[];
+  evaluations: IInterviewEvaluationItem[];
+  overallScore: number;
+  completedAt: string;
+}
+
+interface ActiveSessionBuffer {
+  studentId: string;
+  jobContext: string;
+  questions: string[];
+  responses: string[];
+  evaluations: IInterviewEvaluationItem[];
+  isCompleted: boolean;
+  persisted: boolean;
+}
+
 function mapQuestionResponse(
   data: PythonInterviewQuestionResponse,
   source: "ai" | "fallback",
@@ -133,6 +158,53 @@ function deterministicEvaluate(
 }
 
 class StudentInterviewService {
+  private readonly activeSessions = new Map<string, ActiveSessionBuffer>();
+
+  private async tryPersistCompletedSession(sessionId: string): Promise<void> {
+    const buffer = this.activeSessions.get(sessionId);
+    if (
+      !buffer ||
+      buffer.persisted ||
+      !buffer.isCompleted ||
+      buffer.responses.length === 0 ||
+      buffer.evaluations.length < buffer.responses.length
+    ) {
+      return;
+    }
+
+    buffer.persisted = true;
+    const totalScore = buffer.evaluations.reduce(
+      (sum, item) => sum + item.score,
+      0,
+    );
+    const overallScore = Number(
+      (totalScore / buffer.evaluations.length).toFixed(1),
+    );
+
+    try {
+      await InterviewSession.findOneAndUpdate(
+        { sessionId },
+        {
+          $setOnInsert: {
+            studentId: new Types.ObjectId(buffer.studentId),
+            sessionId,
+            jobContext: buffer.jobContext,
+            questions: buffer.questions.slice(0, buffer.responses.length),
+            responses: buffer.responses,
+            evaluations: buffer.evaluations,
+            overallScore,
+            completedAt: new Date(),
+          },
+        },
+        { upsert: true, new: true },
+      );
+      this.activeSessions.delete(sessionId);
+    } catch (error) {
+      buffer.persisted = false;
+      console.error("[InterviewSession] Failed to persist session:", error);
+    }
+  }
+
   async startInterview(
     studentId: string,
     input: StartInterviewInput,
@@ -195,6 +267,16 @@ class StudentInterviewService {
       { context: "student-interview-start", timeoutMs: 30_000 },
     );
 
+    this.activeSessions.set(data.session_id, {
+      studentId,
+      jobContext: jobTitle,
+      questions: [data.question],
+      responses: [],
+      evaluations: [],
+      isCompleted: data.is_completed,
+      persisted: false,
+    });
+
     return mapQuestionResponse(data, source);
   }
 
@@ -226,10 +308,23 @@ class StudentInterviewService {
       { context: "student-interview-respond", timeoutMs: 30_000 },
     );
 
+    const buffer = this.activeSessions.get(input.sessionId);
+    if (buffer) {
+      buffer.responses.push(input.studentResponse);
+      if (!data.is_completed && data.question) {
+        buffer.questions.push(data.question);
+      }
+      if (data.is_completed) {
+        buffer.isCompleted = true;
+        await this.tryPersistCompletedSession(input.sessionId);
+      }
+    }
+
     return mapQuestionResponse(data, source);
   }
 
   async evaluateInterview(input: {
+    sessionId?: string | undefined;
     question: string;
     studentResponse: string;
     expectedTopics?: string[] | undefined;
@@ -252,7 +347,7 @@ class StudentInterviewService {
       { context: "student-interview-evaluate", timeoutMs: 30_000 },
     );
 
-    return {
+    const mapped: InterviewEvaluationDTO = {
       score: data.score,
       feedback: data.feedback,
       strongPoints: data.strong_points,
@@ -260,6 +355,46 @@ class StudentInterviewService {
       suggestedAnswerOutline: data.suggested_answer_outline,
       source,
     };
+
+    if (input.sessionId) {
+      const buffer = this.activeSessions.get(input.sessionId);
+      if (buffer) {
+        buffer.evaluations.push({
+          score: mapped.score,
+          feedback: mapped.feedback,
+          strongPoints: mapped.strongPoints,
+          improvementAreas: mapped.improvementAreas,
+          suggestedAnswerOutline: mapped.suggestedAnswerOutline,
+        });
+        if (buffer.isCompleted) {
+          await this.tryPersistCompletedSession(input.sessionId);
+        }
+      }
+    }
+
+    return mapped;
+  }
+
+  async getInterviewHistory(
+    studentId: string,
+  ): Promise<InterviewSessionHistoryItem[]> {
+    const docs = await InterviewSession.find({
+      studentId: new Types.ObjectId(studentId),
+    })
+      .sort({ completedAt: -1 })
+      .limit(30)
+      .lean();
+
+    return docs.map((doc) => ({
+      id: doc._id.toString(),
+      sessionId: doc.sessionId,
+      jobContext: doc.jobContext,
+      questions: doc.questions,
+      responses: doc.responses,
+      evaluations: doc.evaluations,
+      overallScore: doc.overallScore,
+      completedAt: new Date(doc.completedAt).toISOString(),
+    }));
   }
 }
 

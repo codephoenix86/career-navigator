@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Briefcase, Code2, Mic, Play, Sparkles } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Briefcase, Code2, History, Mic, Play, Sparkles } from "lucide-react";
 import InterviewSessionChat from "@/components/student/InterviewSessionChat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ const SKILL_TRACK_PRESETS: SkillTrackPreset[] = [
 ];
 
 export default function MockInterview() {
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [jobs, setJobs] = useState<StudentJobItem[]>([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
@@ -153,19 +155,28 @@ export default function MockInterview() {
 
   return (
     <div className="space-y-6">
-      <section className="glass-card rounded-xl p-6 space-y-2">
-        <div className="flex items-center gap-2 text-primary text-xs font-semibold uppercase tracking-wide">
-          <Sparkles className="h-4 w-4" />
-          AI Career Readiness
+      <section className="glass-card rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-primary text-xs font-semibold uppercase tracking-wide">
+            <Sparkles className="h-4 w-4" />
+            AI Career Readiness
+          </div>
+          <h1 className="font-display text-2xl font-bold text-foreground">
+            AI Mock Interview Studio
+          </h1>
+          <p className="text-sm text-muted-foreground max-w-2xl">
+            Practice a 5-round technical interview tailored to a target internship
+            or skill track, and receive instant per-turn scoring and improvement
+            feedback.
+          </p>
         </div>
-        <h1 className="font-display text-2xl font-bold text-foreground">
-          AI Mock Interview Studio
-        </h1>
-        <p className="text-sm text-muted-foreground max-w-2xl">
-          Practice a 5-round technical interview tailored to a target internship
-          or skill track, and receive instant per-turn scoring and improvement
-          feedback.
-        </p>
+        <Button
+          variant="outline"
+          onClick={() => navigate("/student/interview/history")}
+        >
+          <History className="mr-2 h-4 w-4" />
+          Interview History
+        </Button>
       </section>
 
       <div className="flex gap-2">

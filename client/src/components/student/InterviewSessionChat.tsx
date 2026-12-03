@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Bot,
   CheckCircle2,
+  History,
   Lightbulb,
   RotateCcw,
   Send,
@@ -39,6 +41,7 @@ export default function InterviewSessionChat({
   initialTurn,
   onReset,
 }: InterviewSessionChatProps) {
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [currentTurn, setCurrentTurn] =
     useState<InterviewQuestionTurn>(initialTurn);
@@ -70,6 +73,7 @@ export default function InterviewSessionChat({
       // Evaluate current response and advance to next round in parallel
       const [evaluation, nextTurn] = await Promise.all([
         mockInterviewService.evaluateInterview({
+          sessionId: currentTurn.sessionId,
           question: currentTurn.question,
           studentResponse: trimmed,
           expectedTopics: currentTurn.expectedTopics,
@@ -303,10 +307,19 @@ export default function InterviewSessionChat({
               </div>
             </div>
 
-            <Button onClick={onReset}>
-              <RotateCcw className="mr-2 h-4 w-4" />
-              Practice Another Interview
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={onReset}>
+                <RotateCcw className="mr-2 h-4 w-4" />
+                Practice Another Interview
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => navigate("/student/interview/history")}
+              >
+                <History className="mr-2 h-4 w-4" />
+                View Interview History
+              </Button>
+            </div>
           </section>
         )}
       </div>

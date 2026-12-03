@@ -18,6 +18,7 @@ const respondInterviewSchema = z.object({
 });
 
 const evaluateInterviewSchema = z.object({
+  sessionId: z.string().trim().min(1).optional(),
   question: z.string().trim().min(1).max(2000),
   studentResponse: z.string().trim().min(1).max(8000),
   expectedTopics: z.array(z.string().trim()).max(20).optional(),
@@ -93,5 +94,24 @@ export const evaluateInterview = async (
     }
     console.error(error);
     sendError(res, 500, "Failed to evaluate interview response");
+  }
+};
+
+export const getInterviewHistory = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const sessions = await studentInterviewService.getInterviewHistory(
+      req.user!.userId,
+    );
+    sendSuccess(res, 200, "OK", { sessions });
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to load interview history");
   }
 };

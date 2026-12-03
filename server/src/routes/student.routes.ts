@@ -34,6 +34,7 @@ import {
   startInterview,
   respondInterview,
   evaluateInterview,
+  getInterviewHistory,
 } from "../controllers/student-interview.controller.js";
 
 const router = Router();
@@ -71,6 +72,7 @@ router.get("/content/courses", getCourses);
 router.post("/interview/start", startInterview);
 router.post("/interview/respond", respondInterview);
 router.post("/interview/evaluate", evaluateInterview);
+router.get("/interview/history", getInterviewHistory);
 
 router.get("/notifications", listNotifications);
 router.patch("/notifications/:id/read", markNotificationRead);

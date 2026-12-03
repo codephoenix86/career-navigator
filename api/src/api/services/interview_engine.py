@@ -17,6 +17,7 @@ from api.models.schemas import (
     InterviewRespondRequest,
     InterviewStartRequest,
 )
+from api.services.llm_retry import invoke_chain_with_retry
 
 SESSION_TTL_SECONDS = 4 * 60 * 60  # 4 hours
 
@@ -176,7 +177,8 @@ def _generate_next_turn(
         )
 
         chain = prompt | structured_llm
-        result = chain.invoke(
+        result = invoke_chain_with_retry(
+            chain,
             {
                 "job_title": state.job_title,
                 "required_skills": req_skills_str,
@@ -185,7 +187,7 @@ def _generate_next_turn(
                 "history": state.history.messages,
                 "round_number": state.round_number,
                 "total_rounds": state.total_rounds,
-            }
+            },
         )
         if isinstance(result, StructuredInterviewTurn) and result.question.strip():
             return result

@@ -16,6 +16,7 @@ from api.models.schemas import (
     StructuredMCQBatch,
 )
 from api.services.embeddings import embed_text
+from api.services.llm_retry import invoke_chain_with_retry
 from api.services.vector_store import get_chroma_client
 
 QUESTION_BANK_COLLECTION = "question_bank"
@@ -194,12 +195,13 @@ def _invoke_gemini_mcq_generator(
     )
 
     chain = prompt | structured_llm
-    raw_batch = chain.invoke(
+    raw_batch = invoke_chain_with_retry(
+        chain,
         {
             "skill": skill,
             "difficulty": difficulty,
             "count": target_count,
-        }
+        },
     )
     if not isinstance(raw_batch, StructuredMCQBatch):
         return []

@@ -10,6 +10,7 @@ from api.models.schemas import (
     InterviewEvaluateResponse,
 )
 from api.services.interview_engine import get_session_context
+from api.services.llm_retry import invoke_chain_with_retry
 
 
 def _get_gemini_credentials() -> tuple[str, str]:
@@ -193,13 +194,14 @@ def evaluate_interview_response(
         )
 
         chain = prompt | structured_llm
-        raw_eval = chain.invoke(
+        raw_eval = invoke_chain_with_retry(
+            chain,
             {
                 "job_context": effective_context,
                 "question": payload.question.strip(),
                 "expected_topics": topics_str,
                 "student_response": payload.student_response.strip(),
-            }
+            },
         )
 
         if isinstance(raw_eval, InterviewEvaluateResponse):

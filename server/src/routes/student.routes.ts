@@ -36,6 +36,7 @@ import {
   evaluateInterview,
   getInterviewHistory,
 } from "../controllers/student-interview.controller.js";
+import { aiEndpointLimiter } from "../middleware/ai-rate-limit.middleware.js";
 
 const router = Router();
 
@@ -51,7 +52,7 @@ router.get("/dashboard", getDashboard);
 router.get("/skill-gap", getSkillGap);
 
 router.get("/jobs/recommended", listRecommended);
-router.get("/recommendations", getRecommendations);
+router.get("/recommendations", aiEndpointLimiter, getRecommendations);
 router.get("/jobs", listJobs);
 router.get("/jobs/:jobId/match-score", getMatchScore);
 router.get("/jobs/:jobId", getJob);

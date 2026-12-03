@@ -1,10 +1,12 @@
+import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from starlette.concurrency import run_in_threadpool
 
 from api.config import get_settings
 from api.middleware.auth import verify_internal_api_key
@@ -14,14 +16,19 @@ from api.routers.interview import router as interview_router
 from api.routers.matching import router as matching_router
 from api.routers.recommendations import router as recommendations_router
 from api.routers.skills import router as skills_router
-from api.services.vector_store import init_collections
+from api.services.embeddings import embed_text
+from api.services.vector_store import get_collection, init_collections
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_collections()
+    try:
+        init_collections()
+    except Exception:
+        logger.exception("Vector database initialization failed")
     yield
 
 
@@ -53,10 +60,70 @@ app.include_router(interview_router)
 
 
 @app.get("/health", tags=["System"])
-async def health_check() -> dict[str, str]:
+async def health_check(response: Response) -> dict[str, object]:
+    services: dict[str, object] = {"api": {"status": "up"}}
+
+    try:
+        collection_names = await run_in_threadpool(init_collections)
+        collection_counts = await run_in_threadpool(
+            lambda: {name: get_collection(name).count() for name in collection_names}
+        )
+        services["vector_database"] = {
+            "status": "up",
+            "engine": "ChromaDB",
+            "persist_directory": settings.chroma_persist_dir,
+            "collections": collection_counts,
+        }
+        vector_database_ready = True
+    except Exception as error:
+        logger.exception("Vector database health check failed")
+        services["vector_database"] = {
+            "status": "down",
+            "engine": "ChromaDB",
+            "error": type(error).__name__,
+        }
+        vector_database_ready = False
+
+    try:
+        embedding = await run_in_threadpool(embed_text, "Career Navigator health check")
+        services["embedding_model"] = {
+            "status": "up" if embedding else "down",
+            "name": settings.embedding_model,
+            "dimensions": len(embedding),
+        }
+        embedding_model_ready = bool(embedding)
+    except Exception as error:
+        logger.exception("Embedding model health check failed")
+        services["embedding_model"] = {
+            "status": "down",
+            "name": settings.embedding_model,
+            "error": type(error).__name__,
+        }
+        embedding_model_ready = False
+
+    generative_model_configured = bool(settings.google_api_key.strip())
+    services["generative_model"] = {
+        "status": "configured" if generative_model_configured else "not_configured",
+        "provider": "Google Gemini",
+        "name": settings.gemini_model,
+        "required": False,
+        "connectivity": "not_checked",
+    }
+
+    core_services_ready = vector_database_ready and embedding_model_ready
+    status = (
+        "unhealthy"
+        if not core_services_ready
+        else "healthy"
+        if generative_model_configured
+        else "degraded"
+    )
+    response.status_code = 200 if core_services_ready else 503
+
     return {
-        "status": "ok",
+        "status": status,
         "version": settings.app_version,
+        "services": services,
     }
 
 

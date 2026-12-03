@@ -1,4 +1,5 @@
 import express from "express";
+import mongoose from "mongoose";
 import path from "path";
 import fs from "fs";
 import cookieParser from "cookie-parser";
@@ -18,6 +19,7 @@ import connectionRoutes from "./routes/connection.routes.js";
 import matchRoutes from "./routes/match.routes.js";
 import publicStatsRoutes from "./routes/public-stats.routes.js";
 import { ENV } from "./config/env.js";
+import { checkAIServiceHealth } from "./services/ai-client.service.js";
 
 const app = express();
 
@@ -115,8 +117,40 @@ app.use("/api/stats", publicStatsRoutes);
 app.use("/api", matchRoutes);
 
 // ── Health Check ─────────────────────────────────────
-app.get("/health", (_req, res) => {
-  res.json({ success: true, message: "InternPortal API is running 🚀" });
+app.get("/health", async (_req, res) => {
+  const databaseReadyState = mongoose.connection.readyState;
+  const databaseStatus =
+    databaseReadyState === 1
+      ? "up"
+      : databaseReadyState === 2
+        ? "connecting"
+        : databaseReadyState === 3
+          ? "disconnecting"
+          : "down";
+  const databaseConnected = databaseReadyState === 1;
+  const aiHealth = await checkAIServiceHealth();
+  const status = !databaseConnected
+    ? "down"
+    : aiHealth.reachable
+      ? "up"
+      : "degraded";
+
+  res.status(databaseConnected ? 200 : 503).json({
+    success: databaseConnected,
+    status,
+    services: {
+      api: { status: "up" },
+      database: {
+        status: databaseStatus,
+        name: mongoose.connection.name || "career-navigator",
+      },
+      ai: {
+        status: aiHealth.reachable ? "up" : "down",
+        required: false,
+        ...(aiHealth.version ? { version: aiHealth.version } : {}),
+      },
+    },
+  });
 });
 
 // ── 404 + Error Handlers ─────────────────────────────

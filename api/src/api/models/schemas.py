@@ -222,3 +222,40 @@ class JobIndexResponse(BaseModel):
     job_id: str
     indexed: bool
     collection: str = "job_descriptions"
+
+
+class CourseCatalogItem(BaseModel):
+    course_id: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=1)
+    description: str = Field(default="")
+    skills_taught: list[str] = Field(default_factory=list)
+    category: str = Field(default="")
+    difficulty: str = Field(default="")
+    duration: str = Field(default="")
+
+
+class CourseRecommendationRequest(BaseModel):
+    missing_skills: list[str] = Field(default_factory=list)
+    current_skills: list[str] = Field(default_factory=list)
+    target_role: str = Field(default="")
+    target_description: str = Field(default="")
+    enrolled_course_ids: list[str] = Field(default_factory=list)
+    courses: list[CourseCatalogItem] = Field(default_factory=list)
+    top_k: int = Field(default=5, ge=1, le=20)
+
+
+class RecommendedCourseItem(BaseModel):
+    course_id: str
+    title: str
+    category: str = ""
+    difficulty: str = ""
+    duration: str = ""
+    relevance_score: int = Field(..., ge=0, le=100)
+    semantic_similarity: float = Field(..., ge=0.0, le=1.0)
+    skill_coverage_score: float = Field(..., ge=0.0, le=1.0)
+    covered_missing_skills: list[str] = Field(default_factory=list)
+    rationale: str
+
+
+class CourseRecommendationResponse(BaseModel):
+    recommendations: list[RecommendedCourseItem] = Field(default_factory=list)

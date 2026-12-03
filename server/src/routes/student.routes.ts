@@ -21,6 +21,7 @@ import {
   listNotifications,
   markNotificationRead,
   markAllNotificationsRead,
+  getRecommendations,
 } from "../controllers/student-portal.controller.js";
 import {
   listCatalogCourses,
@@ -44,6 +45,7 @@ router.get("/dashboard", getDashboard);
 router.get("/skill-gap", getSkillGap);
 
 router.get("/jobs/recommended", listRecommended);
+router.get("/recommendations", getRecommendations);
 router.get("/jobs", listJobs);
 router.get("/jobs/:jobId/match-score", getMatchScore);
 router.get("/jobs/:jobId", getJob);
@@ -53,11 +55,7 @@ router.get("/applications", listApplications);
 
 router.get("/profile", getStudentProfile);
 router.patch("/profile", patchStudentProfile);
-router.post(
-  "/resume",
-  resumeUpload.single("resume"),
-  postResumeUpload,
-);
+router.post("/resume", resumeUpload.single("resume"), postResumeUpload);
 router.post("/resume/parse", postParseResume);
 
 router.get("/content/quiz", getQuiz);

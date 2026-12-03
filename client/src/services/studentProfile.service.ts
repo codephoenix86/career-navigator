@@ -95,6 +95,25 @@ interface StudentApplicationsResponse {
   applications: StudentApplication[];
 }
 
+export interface RecommendedCourse {
+  courseId: string;
+  title: string;
+  category: string;
+  difficulty: string;
+  duration: string;
+  relevanceScore: number;
+  skillCoverageScore: number;
+  coveredMissingSkills: string[];
+  rationale: string;
+}
+
+export interface StudentRecommendationsResponse {
+  jobId: string | null;
+  missingSkills: string[];
+  recommendations: RecommendedCourse[];
+  source: "ai" | "fallback";
+}
+
 export const studentProfileService = {
   getProfile: async (): Promise<StudentProfile> => {
     const { data } =
@@ -158,6 +177,18 @@ export const studentProfileService = {
       "/student/applications",
     );
     return data.data.applications;
+  },
+
+  getCourseRecommendations: async (
+    jobId?: string,
+  ): Promise<StudentRecommendationsResponse> => {
+    const { data } = await api.get<{
+      success: boolean;
+      data: StudentRecommendationsResponse;
+    }>("/student/recommendations", {
+      params: jobId ? { jobId } : undefined,
+    });
+    return data.data;
   },
 };
 

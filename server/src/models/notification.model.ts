@@ -16,6 +16,7 @@ export const NOTIFICATION_TYPES = [
   "submission_received", // Mentor: student submitted assignment
   "friend_request", // Student: friend request received / answered
   "message_received", // Both: new message
+  "guidance_note", // Student: note from a mentor (MEN-03)
   "reminder", // Generic reminder
   "system", // System notification
   "general", // General

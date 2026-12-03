@@ -206,3 +206,42 @@ export const listMentorCourseStudents = async (
     sendError(res, 500, "Failed to list students");
   }
 };
+
+export const deleteMentorCourseModule = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const courseId = routeParam(req.params["courseId"]);
+    const moduleId = routeParam(req.params["moduleId"]);
+    if (!courseId || !moduleId) {
+      sendError(res, 400, "Course and module ID required");
+      return;
+    }
+    const data = await mentorCourseService.deleteModule(req.user!.userId, courseId, moduleId);
+    sendSuccess(res, 200, "Module deleted", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to delete module");
+  }
+};
+
+export const reorderMentorCourseModules = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const courseId = routeParam(req.params["courseId"]);
+    if (!courseId) {
+      sendError(res, 400, "Course ID required");
+      return;
+    }
+    const data = await mentorCourseService.reorderModules(req.user!.userId, courseId, req.body.moduleIds);
+    sendSuccess(res, 200, "Modules reordered", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to reorder modules");
+  }
+};

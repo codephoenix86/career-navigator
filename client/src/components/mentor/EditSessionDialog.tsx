@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Loader2, Globe, Video } from "lucide-react";
-import { updateSession } from "@/services/session.service";
+import { updateSession, SESSION_DURATIONS } from "@/services/session.service";
 import { useToast } from "@/hooks/use-toast";
 import type { LiveSession } from "@/services/session.service";
 import type { AxiosError } from "axios";
@@ -40,6 +40,7 @@ const EditSessionDialog = ({
   const [type, setType] = useState<"free_demo" | "paid_class">(session.type);
   const [description, setDescription] = useState(session.description);
   const [maxAttendees, setMaxAttendees] = useState(session.maxAttendees);
+  const [duration, setDuration] = useState(session.duration ?? 60);
 
   // Reset form when session changes
   useEffect(() => {
@@ -49,6 +50,7 @@ const EditSessionDialog = ({
     setType(session.type);
     setDescription(session.description);
     setMaxAttendees(session.maxAttendees);
+    setDuration(session.duration ?? 60);
   }, [session]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -63,6 +65,7 @@ const EditSessionDialog = ({
         type,
         description,
         maxAttendees,
+        duration,
       });
 
       toast({
@@ -178,6 +181,27 @@ const EditSessionDialog = ({
                 />
                 <p className="text-sm font-medium">Paid Class</p>
               </button>
+            </div>
+          </div>
+
+          <div>
+            <Label>Duration</Label>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {SESSION_DURATIONS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => setDuration(d)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    duration === d
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {d < 60 ? `${d} min` : `${d / 60} h`}
+                </button>
+              ))}
             </div>
           </div>
 

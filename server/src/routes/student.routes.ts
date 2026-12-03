@@ -46,6 +46,13 @@ import {
   getInterviewHistory,
 } from "../controllers/student-interview.controller.js";
 import { aiEndpointLimiter } from "../middleware/ai-rate-limit.middleware.js";
+import { validate } from "../middleware/validate.middleware.js";
+import { submitAttemptSchema } from "../validators/quiz.validator.js";
+import {
+  listStudentCourseQuizzes,
+  getStudentQuiz,
+  submitStudentQuizAttempt,
+} from "../controllers/quiz.controller.js";
 
 const router = Router();
 
@@ -54,6 +61,9 @@ router.use(authenticate, authorize("student"));
 router.get("/enrollments", listMyEnrollments);
 router.get("/catalog/courses", listCatalogCourses);
 router.get("/catalog/courses/:courseId", getCatalogCourse);
+router.get("/catalog/courses/:courseId/quizzes", listStudentCourseQuizzes);
+router.get("/quizzes/:quizId", getStudentQuiz);
+router.post("/quizzes/:quizId/attempts", validate(submitAttemptSchema), submitStudentQuizAttempt);
 router.post("/catalog/courses/:courseId/enroll", enrollCatalogCourse);
 router.delete("/catalog/courses/:courseId/enroll", unenrollCatalogCourse);
 router.post("/catalog/courses/:courseId/modules/:moduleId/complete", setModuleCompletion);

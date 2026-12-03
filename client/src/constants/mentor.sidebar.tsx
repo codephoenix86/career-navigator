@@ -8,6 +8,7 @@ import {
   UsersRound,
   MessagesSquare,
   Wrench,
+  BarChart3,
 } from "lucide-react";
 import type { AppShellNavSection } from "@/types/shell.types";
 import type { SidebarItem } from "@/types/mentor.types";
@@ -24,6 +25,11 @@ export const MENTOR_SIDEBAR_SECTIONS: AppShellNavSection[] = [
         label: "Dashboard",
         icon: <Gauge className={ic()} />,
         end: true,
+      },
+      {
+        to: "/mentor/analytics",
+        label: "Analytics",
+        icon: <BarChart3 className={ic()} />,
       },
     ],
   },
@@ -51,8 +57,8 @@ export const MENTOR_SIDEBAR_SECTIONS: AppShellNavSection[] = [
         icon: <MonitorPlay className={ic()} />,
       },
       {
-        to: "/mentor/assignments",
-        label: "Assignments",
+        to: "/mentor/quizzes",
+        label: "Quizzes",
         icon: <NotebookTabs className={ic()} />,
       },
       {

@@ -79,6 +79,8 @@ class MentorCourseService {
       duration: string;
       order: number;
       isFree: boolean;
+      body?: string;
+      isRequired?: boolean;
     }>;
     thumbnailUrl: string | null;
     previewVideoUrl: string | null;
@@ -118,6 +120,8 @@ class MentorCourseService {
           duration: m.duration,
           order: m.order,
           isFree: m.isFree,
+          body: m.body ?? "",
+          isRequired: m.isRequired ?? true,
         })),
     };
   }
@@ -225,14 +229,17 @@ class MentorCourseService {
     course.modules.push({
       title: input.title,
       description: input.description ?? "",
-      contentUrl: null,
+      contentUrl: input.contentUrl ?? null,
       contentType: input.contentType,
       duration: input.duration ?? "",
       order,
       isFree: input.isFree ?? false,
+      body: input.body ?? "",
+      isRequired: input.isRequired ?? true,
     });
 
     await course.save();
+    await this.recomputeProgress(course);
     const last = course.modules.at(-1) as
       | { _id?: Types.ObjectId }
       | undefined;
@@ -270,9 +277,71 @@ class MentorCourseService {
     if (input.contentUrl !== undefined) {
       sub.contentUrl = input.contentUrl;
     }
+    if (input.body !== undefined) sub.body = input.body;
+    const requiredChanged = input.isRequired !== undefined && input.isRequired !== (sub.isRequired ?? true);
+    if (input.isRequired !== undefined) sub.isRequired = input.isRequired;
 
     await doc.save();
+    if (requiredChanged) await this.recomputeProgress(doc);
     return { moduleId };
+  }
+
+  /** Remove a module; enrolled students' progress is recalculated without it. */
+  async deleteModule(mentorId: string, courseId: string, moduleId: string) {
+    if (!Types.ObjectId.isValid(courseId) || !Types.ObjectId.isValid(moduleId)) {
+      throw new AppError(400, "Invalid id");
+    }
+    const course = await Course.findById(courseId);
+    assertOwnCourse(mentorId, course);
+    const doc = course!;
+    const before = doc.modules.length;
+    doc.modules = doc.modules.filter(
+      (m) => (m as unknown as { _id: Types.ObjectId })._id.toString() !== moduleId,
+    ) as typeof doc.modules;
+    if (doc.modules.length === before) throw new AppError(404, "Module not found");
+    [...doc.modules].sort((a, b) => a.order - b.order).forEach((m, i) => (m.order = i));
+    await doc.save();
+    await Enrollment.updateMany(
+      { courseId: doc._id },
+      { $pull: { moduleProgress: { moduleId: new Types.ObjectId(moduleId) } } },
+    );
+    await this.recomputeProgress(doc);
+    return { moduleId, remaining: doc.modules.length };
+  }
+
+  /** Set module order from a full list of module ids (drag-and-drop). */
+  async reorderModules(mentorId: string, courseId: string, moduleIds: string[]) {
+    if (!Types.ObjectId.isValid(courseId)) throw new AppError(400, "Invalid course id");
+    const course = await Course.findById(courseId);
+    assertOwnCourse(mentorId, course);
+    const doc = course!;
+    const current = doc.modules.map((m) => (m as unknown as { _id: Types.ObjectId })._id.toString());
+    const sameSet = moduleIds.length === current.length && new Set(moduleIds).size === current.length && moduleIds.every((id) => current.includes(id));
+    if (!sameSet) throw new AppError(400, "Send every module id exactly once");
+    const position = new Map(moduleIds.map((id, i) => [id, i]));
+    for (const m of doc.modules) {
+      m.order = position.get((m as unknown as { _id: Types.ObjectId })._id.toString())!;
+    }
+    await doc.save();
+    return { order: moduleIds };
+  }
+
+  /** Progress = completed required modules / required modules, for every enrollment in the course. */
+  private async recomputeProgress(course: { _id: Types.ObjectId; modules: Array<{ isRequired?: boolean }> }) {
+    const required = new Set(
+      course.modules
+        .filter((m) => m.isRequired ?? true)
+        .map((m) => (m as unknown as { _id: Types.ObjectId })._id.toString()),
+    );
+    const enrollments = await Enrollment.find({ courseId: course._id }).select("moduleProgress progress");
+    await Promise.all(
+      enrollments.map((e) => {
+        const done = e.moduleProgress.filter((p) => p.completed && required.has(p.moduleId.toString())).length;
+        const progress = required.size === 0 ? 0 : Math.round((done / required.size) * 100);
+        if (progress === e.progress) return null;
+        return Enrollment.updateOne({ _id: e._id }, { $set: { progress } });
+      }),
+    );
   }
 
   async setModuleContentUrlFromUpload(

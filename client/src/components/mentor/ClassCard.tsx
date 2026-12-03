@@ -34,12 +34,14 @@ import {
   Pencil,
   Clock,
   Calendar,
+  ClipboardCheck,
 } from "lucide-react";
 import {
   completeSessionApi,
   deleteSessionApi,
 } from "@/services/session.service";
 import EditSessionDialog from "./EditSessionDialog";
+import AttendanceSheet from "./AttendanceSheet";
 import { useToast } from "@/hooks/use-toast";
 import type { LiveSession } from "@/services/session.service";
 
@@ -55,12 +57,15 @@ const ClassCard = ({ session, onUpdate }: ClassCardProps) => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showAttendance, setShowAttendance] = useState(false);
 
   // ✅ Now safe to early return after all hooks
   if (!session) return null;
 
   const isFreeDemo = session.type === "free_demo";
   const isActive = session.status === "scheduled" || session.status === "live";
+  const isFull = session.attendeeCount >= session.maxAttendees;
+  const hasStarted = session.isCompleted || new Date(session.scheduledAt).getTime() <= Date.now();
 
   const getStatusBadge = () => {
     switch (session.status) {
@@ -233,8 +238,14 @@ const ClassCard = ({ session, onUpdate }: ClassCardProps) => {
 
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Users className="h-3 w-3" />
-            {session.attendeeCount}/{session.maxAttendees} attendees
+            {session.attendeeCount}/{session.maxAttendees} registered
           </span>
+
+          {isFull && session.status !== "completed" && (
+            <Badge variant="outline" className="border-amber-500/40 text-xs text-amber-700 dark:text-amber-300">
+              Full
+            </Badge>
+          )}
 
           {session.courseId && typeof session.courseId === "object" && (
             <Badge variant="outline" className="text-xs">
@@ -272,6 +283,15 @@ const ClassCard = ({ session, onUpdate }: ClassCardProps) => {
           </div>
         )}
 
+        {hasStarted && session.status !== "cancelled" && (
+          <div className="mt-3">
+            <Button size="sm" variant="outline" onClick={() => setShowAttendance(true)}>
+              <ClipboardCheck className="mr-1 h-3.5 w-3.5" />
+              Attendance
+            </Button>
+          </div>
+        )}
+
         {/* Cancelled reason */}
         {session.status === "cancelled" && session.cancelReason && (
           <p className="text-sm text-destructive mt-2">
@@ -286,6 +306,11 @@ const ClassCard = ({ session, onUpdate }: ClassCardProps) => {
         open={showEditDialog}
         onOpenChange={setShowEditDialog}
         onUpdated={onUpdate}
+      />
+
+      <AttendanceSheet
+        sessionId={showAttendance ? session._id : null}
+        onOpenChange={(o) => !o && setShowAttendance(false)}
       />
 
       {/* Delete Confirmation */}

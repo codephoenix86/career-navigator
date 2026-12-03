@@ -14,6 +14,15 @@ export type RecruiterDashboardResponse = {
     interviewsScheduled: number;
   };
   statusBreakdown: Array<{ name: string; value: number }>;
+  funnel: Array<{ stage: string; count: number; rate: number }>;
+  trends: {
+    applicationsLast7: number;
+    applicationsPrev7: number;
+    deltaPct: number | null;
+    upcomingInterviews: number;
+    daily: Array<{ date: string; count: number }>;
+  };
+  topJobs: Array<{ id: string; title: string; applicants: number; shortlisted: number; status: string }>;
 };
 
 export type RecruiterJob = {

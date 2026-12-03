@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.config import get_settings
 from api.middleware.auth import verify_internal_api_key
 from api.routers.analysis import router as analysis_router
+from api.routers.interview import router as interview_router
 from api.routers.matching import router as matching_router
 from api.routers.recommendations import router as recommendations_router
 from api.routers.skills import router as skills_router
@@ -40,6 +41,7 @@ app.include_router(skills_router)
 app.include_router(analysis_router)
 app.include_router(matching_router)
 app.include_router(recommendations_router)
+app.include_router(interview_router)
 
 
 @app.get("/health", tags=["System"])

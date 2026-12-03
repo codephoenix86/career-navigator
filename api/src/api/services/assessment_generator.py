@@ -1,14 +1,13 @@
 import json
 import math
+import os
 import uuid
 from typing import Any
-import os
-
-import api.config as app_config
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
 
+import api.config as app_config
 from api.models.constants import normalize_skill_name
 from api.models.schemas import (
     AssessmentGenerateRequest,
@@ -156,6 +155,7 @@ def _get_gemini_credentials() -> tuple[str, str]:
         or os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     )
     return api_key, model
+
 
 def _invoke_gemini_mcq_generator(
     skill: str, difficulty: str, target_count: int

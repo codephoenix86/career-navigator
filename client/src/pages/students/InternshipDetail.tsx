@@ -5,11 +5,8 @@ import Navbar from "@/components/Navbar";
 import SkillTag from "@/components/SkillTag";
 import MatchScoreBadge from "@/components/MatchScoreBadge";
 import InternshipCard from "@/components/InternshipCard";
-<<<<<<< HEAD
 import SaveJobButton from "@/components/SaveJobButton";
-=======
 import { Badge } from "@/components/ui/badge";
->>>>>>> ai-integration
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,14 +27,7 @@ import { studentCoursesService } from "@/services/studentCourses.service";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
-<<<<<<< HEAD
 import { jobHasEnrolledSkillOverlap, enrolledSkillsFromRows, normalizeSkill } from "@/lib/skill-overlap";
-=======
-import {
-  jobHasEnrolledSkillOverlap,
-  enrolledSkillsFromRows,
-} from "@/lib/skill-overlap";
->>>>>>> ai-integration
 import {
   MapPin,
   Clock,
@@ -195,15 +185,8 @@ const InternshipDetail = () => {
           if (dbJob) {
             resolved = dbJob;
           } else {
-<<<<<<< HEAD
             const combined = await combinedInternshipsService.list({ limit: 200 });
             resolved = combined.items.find((x) => x.id === id) ?? null;
-=======
-            const combined = await combinedInternshipsService.list({
-              limit: 200,
-            });
-            setInternship(combined.items.find((x) => x.id === id) ?? null);
->>>>>>> ai-integration
           }
           if (cancelled) return;
           setInternship(resolved);
@@ -213,32 +196,19 @@ const InternshipDetail = () => {
         if (cancelled) return;
         setSimilar(pickSimilar(resolved, combined.items));
 
-<<<<<<< HEAD
-        // Load match data if user is student. Pass the listing's skills so scraped
-        // (non-database) internships can be scored too.
+        // Load match data and course recommendations for student users.
         if (user?.role === "student" && id && resolved) {
-          setIsLoadingMatch(true);
-          try {
-            const [matchResult, suggestionsResult] = await Promise.all([
-              getMatch(user._id, id, resolved.skills),
-              getSuggestions(user._id, id, resolved.skills)
-            ]);
-            if (cancelled) return;
-            setMatchData(matchResult);
-            setSuggestions(suggestionsResult);
-=======
-        // Load match data & semantic gap-closing recommendations if user is student
-        if (user?.role === "student" && id) {
           setIsLoadingMatch(true);
           try {
             const [matchResult, suggestionsResult, recResult] =
               await Promise.all([
-                getMatch(user._id, id).catch(() => null),
-                getSuggestions(user._id, id).catch(() => null),
+                getMatch(user._id, id, resolved.skills).catch(() => null),
+                getSuggestions(user._id, id, resolved.skills).catch(() => null),
                 studentProfileService
                   .getCourseRecommendations(id)
                   .catch(() => null),
               ]);
+            if (cancelled) return;
             if (matchResult) setMatchData(matchResult);
             if (suggestionsResult) setSuggestions(suggestionsResult);
             if (recResult) {
@@ -246,7 +216,6 @@ const InternshipDetail = () => {
               setAiMissingSkills(recResult.missingSkills ?? []);
               setRecSource(recResult.source ?? null);
             }
->>>>>>> ai-integration
           } catch (error) {
             console.error("Failed to load match data:", error);
           } finally {
@@ -638,18 +607,10 @@ const InternshipDetail = () => {
 
                               <Button variant="outline" size="sm" asChild>
                                 <Link
-<<<<<<< HEAD
-                                  to={`/student/courses/${course._id}`}
-                                  className="inline-flex items-center gap-1"
-                                >
-                                  View course <ExternalLink className="h-3 w-3" />
-=======
                                   to={`/student/courses/${course.courseId}`}
                                   className="inline-flex items-center gap-1"
                                 >
-                                  View course{" "}
-                                  <ExternalLink className="h-3 w-3" />
->>>>>>> ai-integration
+                                  View course <ExternalLink className="h-3 w-3" />
                                 </Link>
                               </Button>
                             </CardContent>
@@ -703,7 +664,6 @@ const InternshipDetail = () => {
             </Card>
           )}
 
-<<<<<<< HEAD
           <div className="flex items-center gap-3">
             {internship.applyUrl ? (
               <a href={internship.applyUrl} target="_blank" rel="noreferrer">
@@ -723,31 +683,6 @@ const InternshipDetail = () => {
             )}
             <SaveJobButton job={internship} className="h-11 w-11" />
           </div>
-=======
-          {internship.applyUrl ? (
-            <a href={internship.applyUrl} target="_blank" rel="noreferrer">
-              <Button
-                size="lg"
-                className="gradient-primary text-primary-foreground border-0"
-              >
-                Apply Now
-              </Button>
-            </a>
-          ) : (
-            <Button
-              size="lg"
-              className="gradient-primary text-primary-foreground border-0"
-              disabled={isApplying || hasApplied}
-              onClick={() => void applyOnPlatform()}
-            >
-              {hasApplied
-                ? "Applied"
-                : isApplying
-                  ? "Applying..."
-                  : "Apply Now"}
-            </Button>
-          )}
->>>>>>> ai-integration
         </div>
 
         {similar.length > 0 && (

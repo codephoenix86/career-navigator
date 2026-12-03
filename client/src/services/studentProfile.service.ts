@@ -216,10 +216,10 @@ export const studentProfileService = {
     return data.data.applications;
   },
 
-<<<<<<< HEAD
   withdrawApplication: async (applicationId: string, reason?: string): Promise<void> => {
     await api.post(`/student/applications/${applicationId}/withdraw`, reason ? { reason } : {});
-=======
+  },
+
   getCourseRecommendations: async (
     jobId?: string,
   ): Promise<StudentRecommendationsResponse> => {
@@ -230,7 +230,6 @@ export const studentProfileService = {
       params: jobId ? { jobId } : undefined,
     });
     return data.data;
->>>>>>> ai-integration
   },
 };
 

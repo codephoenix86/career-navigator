@@ -63,13 +63,10 @@ router.get("/dashboard", getDashboard);
 router.get("/skill-gap", getSkillGap);
 
 router.get("/jobs/recommended", listRecommended);
-<<<<<<< HEAD
 router.get("/jobs/saved", listSavedJobs);
 router.post("/jobs/:jobId/save", saveJob);
 router.delete("/jobs/:jobId/save", unsaveJob);
-=======
 router.get("/recommendations", aiEndpointLimiter, getRecommendations);
->>>>>>> ai-integration
 router.get("/jobs", listJobs);
 router.get("/jobs/:jobId/match-score", getMatchScore);
 router.get("/jobs/:jobId", getJob);

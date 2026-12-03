@@ -682,7 +682,6 @@ export const markAllNotificationsRead = async (
   }
 };
 
-<<<<<<< HEAD
 // ── Skill assessments (STU-13/14) ─────────────────────
 
 function sendAppError(res: Response, error: unknown, fallback: string): void {
@@ -759,7 +758,9 @@ export const requestAssessment = async (req: Request, res: Response): Promise<vo
     sendSuccess(res, data.alreadyRequested ? 200 : 201, "Request recorded", data);
   } catch (error) {
     sendAppError(res, error, "Failed to record request");
-=======
+  }
+};
+
 export const getRecommendations = async (
   req: Request,
   res: Response,
@@ -779,6 +780,5 @@ export const getRecommendations = async (
     }
     console.error("Failed to fetch recommendations:", error);
     sendError(res, 500, "Failed to load course recommendations");
->>>>>>> ai-integration
   }
 };

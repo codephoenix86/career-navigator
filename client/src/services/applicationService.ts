@@ -39,7 +39,23 @@ export interface RecruiterApplicantItem {
   cgpa?: string | null;
   verifiedSkills?: string[];
   appliedAt?: string | null;
+  breakdown?: CandidateBreakdown;
 }
+
+export type CandidateBreakdown = {
+  overall: number;
+  skills: { score: number; matched: string[]; missing: string[]; verifiedMatched: string[] };
+  education: {
+    score: number;
+    cgpa: number | null;
+    minCgpa: number | null;
+    meetsCgpa: boolean | null;
+    branch: string | null;
+    allowedBranches: string[];
+    meetsBranch: boolean | null;
+  };
+  experience: { score: number; matchedKeywords: string[]; consideredKeywords: number };
+};
 
 export type RecruiterApplicantStatus = "Pending" | "Shortlisted" | "Interview" | "Accepted" | "Rejected";
 

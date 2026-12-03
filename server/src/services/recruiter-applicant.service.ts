@@ -13,6 +13,7 @@ import {
 import { notificationService } from "./notification.service.js";
 import { AppError } from "./auth.service.js";
 import { callAIWithFallback } from "./ai-client.service.js";
+import { computeCandidateBreakdown } from "../utils/match-score.utils.js";
 
 const MATCH_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -250,6 +251,7 @@ type PopulatedJobSummary = {
   title: string;
   description?: string;
   skills?: string[];
+  eligibility?: { minCgpa?: number | null; allowedBranches?: string[] };
 };
 
 type StudentSummary = {
@@ -261,6 +263,8 @@ type StudentSummary = {
   cgpa?: string | null;
   studentSkills: string[];
   verifiedSkills?: Array<{ skill: string; score: number }>;
+  studentProjects?: string[];
+  experienceSummary?: string | null;
   parsedResume?: IParsedResume | null;
   resumeUrl: string | null;
 };
@@ -293,7 +297,8 @@ type AppRow = {
 
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const STUDENT_FIELDS = "name email avatar college branch cgpa studentSkills verifiedSkills parsedResume resumeUrl";
+const STUDENT_FIELDS =
+  "name email avatar college branch cgpa studentSkills verifiedSkills studentProjects experienceSummary parsedResume resumeUrl";
 
 class RecruiterApplicantService {
   /** Applications the recruiter owns that match job / status / search filters (no score filter). */
@@ -353,7 +358,7 @@ class RecruiterApplicantService {
     const query = () =>
       Application.find(match)
         .sort({ createdAt: -1 })
-        .populate<{ jobId: PopulatedJobSummary }>("jobId", "title description skills")
+        .populate<{ jobId: PopulatedJobSummary }>("jobId", "title description skills eligibility")
         .lean();
 
     let apps: AppRow[];
@@ -422,6 +427,34 @@ class RecruiterApplicantService {
 
     const status = applicationStatusToRecruiter(a.status as ApplicationStatus);
 
+    const verifiedSkills = (st?.verifiedSkills ?? []).map((v) => v.skill);
+    const breakdown = computeCandidateBreakdown({
+      studentSkills: [
+        ...(st?.studentSkills ?? []),
+        ...(st?.parsedResume?.skills ?? []).map((sk) => sk.canonical).filter(Boolean),
+      ],
+      verifiedSkills,
+      cgpa: st?.cgpa ?? null,
+      branch: st?.branch ?? null,
+      experienceTexts: [
+        ...(st?.studentProjects ?? []),
+        st?.experienceSummary ?? "",
+        st?.parsedResume?.experienceSummary ?? "",
+        ...(st?.parsedResume?.projects ?? []).map((p) => `${p.title} ${p.description} ${(p.technologies ?? []).join(" ")}`),
+      ].filter(Boolean),
+      job: {
+        title: job.title,
+        description: job.description ?? "",
+        skills: job.skills ?? [],
+        minCgpa: job.eligibility?.minCgpa ?? null,
+        allowedBranches: job.eligibility?.allowedBranches ?? [],
+      },
+    });
+    // With the AI service up we show its semantic score; otherwise our own
+    // multi-dimensional score (never the naive exact-string fallback).
+    const useAi = computed.matchSource === "ai";
+    const matchScore = useAi ? computed.semanticMatchScore : breakdown.overall;
+
     return {
       id: applicantNumericId(seed),
       applicationId: seed,
@@ -433,16 +466,19 @@ class RecruiterApplicantService {
       college: st?.college ?? null,
       branch: st?.branch ?? null,
       cgpa: st?.cgpa ?? null,
-      verifiedSkills: (st?.verifiedSkills ?? []).map((v) => v.skill),
+      verifiedSkills,
       appliedFor: job.title,
       appliedAt: a.createdAt ? new Date(a.createdAt).toISOString() : null,
-      matchScore: computed.semanticMatchScore,
-      semanticMatchScore: computed.semanticMatchScore,
+      matchScore,
+      semanticMatchScore: useAi ? computed.semanticMatchScore : breakdown.overall,
       skills: st?.studentSkills ?? [],
-      skillMatch: Math.round(computed.skillOverlapScore * 100),
-      matchedSkills: computed.matchedSkills,
-      missingSkills: computed.missingSkills,
-      matchExplanation: computed.matchExplanation,
+      skillMatch: breakdown.skills.score,
+      matchedSkills: useAi ? computed.matchedSkills : breakdown.skills.matched,
+      missingSkills: useAi ? computed.missingSkills : breakdown.skills.missing,
+      matchExplanation: useAi
+        ? computed.matchExplanation
+        : `Skills ${breakdown.skills.score}% · Education ${breakdown.education.score}% · Projects & experience ${breakdown.experience.score}%`,
+      breakdown,
       matchSource: computed.matchSource,
       status,
       resumeUrl: st?.resumeUrl ?? null,

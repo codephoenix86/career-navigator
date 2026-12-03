@@ -189,6 +189,9 @@ const ApplicantCard = ({ applicant, selected = false, onSelectChange, onOpenProf
                 missingSkills={applicant.missingSkills}
                 matchExplanation={applicant.matchExplanation}
                 matchSource={applicant.matchSource}
+                breakdown={applicant.breakdown}
+                candidateName={applicant.name}
+                jobTitle={applicant.appliedFor}
               />
             </div>
           </div>

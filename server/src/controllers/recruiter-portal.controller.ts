@@ -239,6 +239,28 @@ export const listApplicants = async (
   }
 };
 
+export const exportApplicants = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = applicantsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid query", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const { page: _p, limit: _l, ...rest } = parsed.data;
+    const filters = Object.fromEntries(
+      Object.entries(rest).filter(([, v]) => v !== undefined && v !== ""),
+    ) as ApplicantListFilters;
+    const { csv } = await recruiterApplicantService.exportApplicantsCsv(req.user!.userId, filters);
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="applicants-${stamp}.csv"`);
+    res.status(200).send(csv);
+  } catch (error) {
+    console.error(error);
+    sendError(res, 500, "Failed to export applicants");
+  }
+};
+
 export const getCandidate = async (req: Request, res: Response): Promise<void> => {
   try {
     const applicationId = routeParam(req.params["applicationId"]);
@@ -273,7 +295,9 @@ export const scheduleInterview = async (req: Request, res: Response): Promise<vo
     const input = Object.fromEntries(
       Object.entries(parsed.data).filter(([, v]) => v !== undefined),
     ) as ScheduleInterviewInput;
-    const data = await recruiterApplicantService.scheduleInterview(req.user!.userId, applicationId, input);
+    const data = await recruiterApplicantService.scheduleInterview(req.user!.userId, applicationId, input, {
+      ipAddress: req.ip ?? null,
+    });
     sendSuccess(res, 200, "Interview scheduled", data);
   } catch (error) {
     if (error instanceof AppError) {
@@ -296,6 +320,7 @@ export const bulkPatchApplications = async (req: Request, res: Response): Promis
       req.user!.userId,
       parsed.data.applicationIds,
       parsed.data.status,
+      { ipAddress: req.ip ?? null },
     );
     sendSuccess(res, 200, `${data.updated} application(s) updated`, data);
   } catch (error) {
@@ -327,6 +352,7 @@ export const patchApplication = async (
       req.user!.userId,
       applicationId,
       parsed.data.status,
+      { ipAddress: req.ip ?? null },
     );
     sendSuccess(res, 200, "Application updated", data);
   } catch (error) {

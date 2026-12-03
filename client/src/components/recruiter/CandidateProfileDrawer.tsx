@@ -18,6 +18,7 @@ import {
   MapPin,
   Phone,
   FolderGit2,
+  ShieldCheck,
 } from "lucide-react";
 
 interface CandidateProfileDrawerProps {
@@ -227,6 +228,38 @@ const CandidateProfileDrawer = ({ applicationId, onOpenChange }: CandidateProfil
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">No resume uploaded yet.</p>
+              )}
+            </Section>
+
+            <Section title="Recruiter activity log" icon={ShieldCheck}>
+              {data.audit.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No recruiter decisions recorded yet.</p>
+              ) : (
+                <ul className="divide-y divide-border rounded-lg border border-border text-sm">
+                  {data.audit.map((e) => (
+                    <li key={e.id} className="flex flex-col gap-0.5 px-3 py-2">
+                      <span className="text-foreground">
+                        <span className="font-medium">{e.by?.name ?? "A recruiter"}</span>{" "}
+                        {e.action === "status_change"
+                          ? `moved ${e.previousStatus} → ${e.newStatus}`
+                          : e.action === "interview_rescheduled"
+                            ? "rescheduled the interview"
+                            : `scheduled an interview (${e.previousStatus} → Interview)`}
+                        {e.bulk && <span className="ml-1 text-xs text-muted-foreground">(bulk)</span>}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(e.at).toLocaleString(undefined, {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                        {e.notes && e.action !== "status_change" ? ` · ${e.notes.split(",").slice(0, 2).join(",")}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </Section>
 

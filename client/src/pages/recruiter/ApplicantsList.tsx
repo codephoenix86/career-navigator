@@ -14,7 +14,7 @@ import { applicationService, type RecruiterApplicantStatus } from "@/services/ap
 import { recruiterPortalService } from "@/services/recruiterPortal.service";
 import { useToast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { ChevronLeft, ChevronRight, Loader2, Search, UserSearch, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Loader2, Search, UserSearch, X } from "lucide-react";
 
 const PAGE_SIZE = 15;
 const SCORE_OPTIONS = [0, 50, 75, 90];
@@ -39,6 +39,7 @@ const ApplicantsList = () => {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [profileId, setProfileId] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const setParam = (updates: Record<string, string | null>, resetPage = true) => {
     const next = new URLSearchParams(searchParams);
@@ -104,6 +105,17 @@ const ApplicantsList = () => {
     }
   };
 
+  const exportCsv = async () => {
+    try {
+      setExporting(true);
+      await applicationService.exportApplicantsCsv(query);
+    } catch (e) {
+      toast({ title: "Export failed", description: getApiErrorMessage(e), variant: "destructive" });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const hasFilters = jobId !== "all" || status !== "all" || minScore > 0 || !!qParam;
 
   return (
@@ -164,18 +176,30 @@ const ApplicantsList = () => {
             </button>
           ))}
         </div>
-        {hasFilters && (
+        <div className="flex gap-2">
+          {hasFilters && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setSearch("");
+                setSearchParams(new URLSearchParams(), { replace: true });
+              }}
+            >
+              <X className="mr-1 h-4 w-4" /> Clear filters
+            </Button>
+          )}
           <Button
             size="sm"
-            variant="ghost"
-            onClick={() => {
-              setSearch("");
-              setSearchParams(new URLSearchParams(), { replace: true });
-            }}
+            variant="outline"
+            disabled={exporting || (pagination?.total ?? 0) === 0}
+            onClick={() => void exportCsv()}
+            title="Download the applicants in this view as CSV"
           >
-            <X className="mr-1 h-4 w-4" /> Clear filters
+            {exporting ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Download className="mr-1 h-4 w-4" />}
+            Export CSV
           </Button>
-        )}
+        </div>
       </div>
 
       {applicants.length > 0 && (

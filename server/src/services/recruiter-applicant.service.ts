@@ -6,6 +6,7 @@ import {
   type MeetingType,
 } from "../models/application.model.js";
 import { Job } from "../models/job.model.js";
+import { RecruiterAudit } from "../models/recruiter-audit.model.js";
 import { User, type IParsedResume } from "../models/user.model.js";
 import {
   applicationStatusToRecruiter,
@@ -299,6 +300,8 @@ type AppRow = {
   interviewDetails?: IInterviewDetails | null;
 };
 
+export type AuditMeta = { ipAddress?: string | null };
+
 export type ScheduleInterviewInput = {
   scheduledAt: Date;
   durationMinutes: number;
@@ -338,7 +341,7 @@ class RecruiterApplicantService {
     return match;
   }
 
-  async listApplicants(recruiterId: string, filters: ApplicantListFilters) {
+  async listApplicants(recruiterId: string, filters: ApplicantListFilters, opts: { unpaginated?: boolean } = {}) {
     const page = Math.max(1, filters.page ?? 1);
     const limit = Math.min(50, Math.max(1, filters.limit ?? 15));
     const minScore = Math.max(0, Math.min(100, filters.minScore ?? 0));
@@ -376,7 +379,7 @@ class RecruiterApplicantService {
 
     let apps: AppRow[];
     let total: number;
-    if (minScore > 0) {
+    if (minScore > 0 || opts.unpaginated) {
       // Scores are computed per applicant, so the score filter runs after mapping.
       apps = (await query()) as unknown as AppRow[];
       total = 0;
@@ -397,10 +400,10 @@ class RecruiterApplicantService {
       apps.map((a) => this.mapApplicant(a, a.jobId as PopulatedJobSummary, byStudent.get(a.studentId.toString()))),
     );
 
-    if (minScore > 0) {
+    if (minScore > 0 || opts.unpaginated) {
       applicants = applicants.filter((a) => a.matchScore >= minScore);
       total = applicants.length;
-      applicants = applicants.slice((page - 1) * limit, page * limit);
+      if (!opts.unpaginated) applicants = applicants.slice((page - 1) * limit, page * limit);
     }
 
     return {
@@ -500,7 +503,12 @@ class RecruiterApplicantService {
   }
 
   /** Schedule (or reschedule) an interview: moves the application to Interview and alerts the student. */
-  async scheduleInterview(recruiterId: string, applicationId: string, input: ScheduleInterviewInput) {
+  async scheduleInterview(
+    recruiterId: string,
+    applicationId: string,
+    input: ScheduleInterviewInput,
+    meta: AuditMeta = {},
+  ) {
     if (!Types.ObjectId.isValid(applicationId)) throw new AppError(404, "Application not found");
     const app = await Application.findById(applicationId).populate<{
       jobId: { recruiterId: Types.ObjectId; title: string; company: string };
@@ -522,6 +530,7 @@ class RecruiterApplicantService {
     if (input.meetingType === "in_person" && !input.location) throw new AppError(400, "Add the interview address");
 
     const rescheduling = app.status === "Interview" && !!app.interviewDetails;
+    const previousStatus = applicationStatusToRecruiter(app.status);
     app.interviewDetails = {
       scheduledAt: input.scheduledAt,
       durationMinutes: input.durationMinutes,
@@ -537,6 +546,17 @@ class RecruiterApplicantService {
     }
     app.timeline.push({ status: "Interview", changedAt: new Date(), note, actor: "recruiter" });
     await app.save();
+    await RecruiterAudit.create({
+      recruiterId,
+      applicationId: app._id,
+      studentId: app.studentId,
+      jobId: (app.jobId as unknown as { _id: Types.ObjectId })._id,
+      action: rescheduling ? "interview_rescheduled" : "interview_scheduled",
+      previousStatus,
+      newStatus: "Interview",
+      notes: `${MEETING_LABEL[input.meetingType]}, ${input.durationMinutes} min, ${input.scheduledAt.toISOString()}`,
+      ipAddress: meta.ipAddress ?? null,
+    });
 
     const whenText = when.toLocaleString("en-IN", {
       weekday: "short",
@@ -557,6 +577,73 @@ class RecruiterApplicantService {
     });
 
     return { applicationId, status: "Interview" as const, interview: serializeInterview(app.interviewDetails) };
+  }
+
+  /** CSV of every applicant matching the filters (ignores pagination). */
+  async exportApplicantsCsv(recruiterId: string, filters: ApplicantListFilters) {
+    const { applicants } = await this.listApplicants(recruiterId, filters, { unpaginated: true });
+    const header = [
+      "Candidate Name",
+      "Email",
+      "Job Title",
+      "Status",
+      "Match Score",
+      "Skill Match",
+      "CGPA",
+      "College",
+      "Branch",
+      "Verified Skills",
+      "Applied Date",
+      "Interview",
+      "Resume Link",
+    ];
+    const base = (process.env.PUBLIC_API_URL ?? process.env.API_URL ?? "").replace(/\/$/, "");
+    const cell = (v: unknown) => {
+      let t = v === null || v === undefined ? "" : String(v);
+      // Neutralise spreadsheet formula injection.
+      if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+      return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
+    const rows = applicants.map((a) => [
+      a.name,
+      a.email,
+      a.appliedFor,
+      a.status,
+      `${a.matchScore}%`,
+      `${a.skillMatch}%`,
+      a.cgpa ?? "",
+      a.college ?? "",
+      a.branch ?? "",
+      a.verifiedSkills.join("; "),
+      a.appliedAt ? a.appliedAt.slice(0, 10) : "",
+      a.interview ? `${a.interview.scheduledAt.replace("T", " ").slice(0, 16)} UTC (${a.interview.meetingLabel})` : "",
+      a.resumeUrl ? (a.resumeUrl.startsWith("/") && base ? `${base}${a.resumeUrl}` : a.resumeUrl) : "",
+    ]);
+    // BOM so Excel opens UTF-8 names correctly.
+    const csv = "\uFEFF" + [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+    return { csv, count: applicants.length };
+  }
+
+  /** Who changed what on this application, newest first. */
+  async getAuditTrail(applicationId: string) {
+    const entries = await RecruiterAudit.find({ applicationId })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .populate<{ recruiterId: { _id: Types.ObjectId; name: string } | null }>("recruiterId", "name")
+      .lean();
+    return entries.map((e) => {
+      const r = e.recruiterId as unknown as { _id: Types.ObjectId; name: string } | null;
+      return {
+        id: e._id.toString(),
+        action: e.action,
+        previousStatus: e.previousStatus,
+        newStatus: e.newStatus,
+        notes: e.notes ?? null,
+        bulk: e.bulk,
+        at: new Date(e.createdAt).toISOString(),
+        by: r ? { id: r._id.toString(), name: r.name } : null,
+      };
+    });
   }
 
   /** Full candidate profile for one of the recruiter's applications (drawer view). */
@@ -581,8 +668,11 @@ class RecruiterApplicantService {
       .lean();
     if (!u) throw new AppError(404, "Candidate not found");
 
+    const audit = await this.getAuditTrail(applicationId);
+
     return {
       applicationId,
+      audit,
       jobTitle: job.title,
       status: applicationStatusToRecruiter(app.status as ApplicationStatus),
       appliedAt: (app as { createdAt?: Date }).createdAt?.toISOString() ?? null,
@@ -619,14 +709,14 @@ class RecruiterApplicantService {
     };
   }
 
-  async updateApplicationStatus(recruiterId: string, applicationId: string, status: string) {
-    const [result] = await this.applyStatus(recruiterId, [applicationId], status, { strict: true });
+  async updateApplicationStatus(recruiterId: string, applicationId: string, status: string, meta: AuditMeta = {}) {
+    const [result] = await this.applyStatus(recruiterId, [applicationId], status, { strict: true, meta });
     return { applicationId, status: result?.status ?? status };
   }
 
   /** Bulk status change; skips withdrawn or foreign applications and reports them. */
-  async bulkUpdateStatus(recruiterId: string, applicationIds: string[], status: string) {
-    const results = await this.applyStatus(recruiterId, applicationIds, status, { strict: false });
+  async bulkUpdateStatus(recruiterId: string, applicationIds: string[], status: string, meta: AuditMeta = {}) {
+    const results = await this.applyStatus(recruiterId, applicationIds, status, { strict: false, bulk: true, meta });
     const updated = results.filter((r) => r.outcome === "updated").length;
     const unchanged = results.filter((r) => r.outcome === "unchanged").length;
     const skipped = results.filter((r) => r.outcome === "skipped").length;
@@ -637,7 +727,7 @@ class RecruiterApplicantService {
     recruiterId: string,
     applicationIds: string[],
     status: string,
-    opts: { strict: boolean },
+    opts: { strict: boolean; bulk?: boolean; meta?: AuditMeta },
   ): Promise<Array<{ applicationId: string; status: string; outcome: "updated" | "unchanged" | "skipped"; reason?: string }>> {
     if (!isRecruiterApplicationStatus(status)) {
       throw new AppError(400, "Invalid status");
@@ -687,6 +777,19 @@ class RecruiterApplicantService {
           $set: { status: next },
           $push: { timeline: { status: next, changedAt: now, note: null, actor: "recruiter" } },
         },
+      );
+      await RecruiterAudit.insertMany(
+        toUpdate.map((app) => ({
+          recruiterId,
+          applicationId: app._id,
+          studentId: app.studentId,
+          jobId: (app.jobId as unknown as { _id: Types.ObjectId })._id,
+          action: "status_change",
+          previousStatus: applicationStatusToRecruiter(app.status),
+          newStatus: status,
+          ipAddress: opts.meta?.ipAddress ?? null,
+          bulk: opts.bulk ?? false,
+        })),
       );
       await Promise.all(
         toUpdate.map((app) => {

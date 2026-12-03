@@ -14,6 +14,7 @@ import { Connection } from "../models/connection.model.js";
 import { SavedJob } from "../models/saved-job.model.js";
 import { AssessmentResult } from "../models/assessment-result.model.js";
 import { ProfileView } from "../models/profile-view.model.js";
+import { RecruiterAudit } from "../models/recruiter-audit.model.js";
 import { AssessmentRequest } from "../models/assessment-request.model.js";
 import { COURSE_LESSONS } from "./course-content.js";
 import { describeRole } from "./job-descriptions.js";
@@ -523,6 +524,8 @@ async function seed() {
     AssessmentResult.deleteMany({}),
     ProfileView.deleteMany({}),
     AssessmentRequest.deleteMany({}),
+    // Audit entries are immutable through the model; the seed resets the raw collection.
+    RecruiterAudit.collection.deleteMany({}),
   ]);
   console.log("✅ All collections cleared\n");
 

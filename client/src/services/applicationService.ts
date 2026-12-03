@@ -85,8 +85,20 @@ export type RecruiterApplicantsPage = {
   counts: Record<"all" | RecruiterApplicantStatus, number>;
 };
 
+export type AuditEntry = {
+  id: string;
+  action: "status_change" | "interview_scheduled" | "interview_rescheduled";
+  previousStatus: string;
+  newStatus: string;
+  notes: string | null;
+  bulk: boolean;
+  at: string;
+  by: { id: string; name: string } | null;
+};
+
 export type CandidateProfile = {
   applicationId: string;
+  audit: AuditEntry[];
   jobTitle: string;
   status: RecruiterApplicantStatus;
   appliedAt: string | null;
@@ -134,6 +146,26 @@ export const applicationService = {
     );
     const { data } = await api.get<ApiEnvelope<RecruiterApplicantsPage>>("/recruiter/applicants", { params });
     return data.data;
+  },
+
+  /** Downloads the filtered applicant list as a CSV file. */
+  exportApplicantsCsv: async (query: ApplicantQuery = {}): Promise<void> => {
+    const params = Object.fromEntries(
+      Object.entries(query).filter(
+        ([k, v]) => k !== "page" && k !== "limit" && v !== undefined && v !== "" && v !== "all" && v !== 0,
+      ),
+    );
+    const res = await api.get<Blob>("/recruiter/applicants/export", { params, responseType: "blob" });
+    const disposition = String(res.headers["content-disposition"] ?? "");
+    const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "applicants.csv";
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   },
 
   getCandidate: async (applicationId: string): Promise<CandidateProfile> => {

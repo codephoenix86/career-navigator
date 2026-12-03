@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import type { Request } from "express";
 
 export const aiEndpointLimiter = rateLimit({
@@ -7,7 +7,10 @@ export const aiEndpointLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req: Request): string => {
-    return req.user?.userId ?? req.ip ?? "anonymous";
+    if (req.user?.userId) {
+      return `user:${req.user.userId}`;
+    }
+    return ipKeyGenerator(req.ip ?? "127.0.0.1");
   },
   message: {
     success: false,

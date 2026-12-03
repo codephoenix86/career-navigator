@@ -91,6 +91,21 @@ class MarketSkillsResponse(BaseModel):
 
 
 # --- 3. Semantic Candidate-Job Matching ---
+class JobIndexRequest(BaseModel):
+    job_id: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=1)
+    description: str = Field(default="")
+    required_skills: list[str] = Field(default_factory=list)
+    company: str = Field(default="")
+    domain: str = Field(default="")
+
+
+class JobIndexResponse(BaseModel):
+    job_id: str
+    indexed: bool
+    collection: str = "job_descriptions"
+
+
 class CandidateMatchRequest(BaseModel):
     job_id: str | None = Field(
         default=None,
@@ -118,50 +133,68 @@ class CandidateMatchResponse(BaseModel):
 
 # --- 4. Personalized Course Recommendations ---
 class CourseCatalogItem(BaseModel):
-    course_id: str
-    title: str
-    description: str = ""
-    skills: list[str] = Field(default_factory=list)
-    level: str = "beginner"
-    enrolled_count: int = 0
+    course_id: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=1)
+    description: str = Field(default="")
+    skills_taught: list[str] = Field(default_factory=list)
+    category: str = Field(default="")
+    difficulty: str = Field(default="")
+    duration: str = Field(default="")
 
 
-class CourseRecommendRequest(BaseModel):
+class CourseRecommendationRequest(BaseModel):
     missing_skills: list[str] = Field(default_factory=list)
+    current_skills: list[str] = Field(default_factory=list)
+    target_role: str = Field(default="")
+    target_description: str = Field(default="")
     enrolled_course_ids: list[str] = Field(default_factory=list)
-    student_level: str = "beginner"
-    available_courses: list[CourseCatalogItem] = Field(default_factory=list)
-    limit: int = Field(default=5, ge=1, le=20)
+    courses: list[CourseCatalogItem] = Field(default_factory=list)
+    top_k: int = Field(default=5, ge=1, le=20)
 
 
 class RecommendedCourseItem(BaseModel):
     course_id: str
     title: str
+    category: str = ""
+    difficulty: str = ""
+    duration: str = ""
     relevance_score: int = Field(..., ge=0, le=100)
-    covers_skills: list[str] = Field(default_factory=list)
+    semantic_similarity: float = Field(..., ge=0.0, le=1.0)
+    skill_coverage_score: float = Field(..., ge=0.0, le=1.0)
+    covered_missing_skills: list[str] = Field(default_factory=list)
     rationale: str
 
 
-class CourseRecommendResponse(BaseModel):
-    recommended_courses: list[RecommendedCourseItem] = Field(default_factory=list)
+class CourseRecommendationResponse(BaseModel):
+    recommendations: list[RecommendedCourseItem] = Field(default_factory=list)
 
 
 # --- 5. AI Assessment Generation ---
+class GeneratedMCQItem(BaseModel):
+    question: str = Field(..., min_length=5)
+    options: list[str] = Field(..., min_length=4, max_length=4)
+    correct_answer: str = Field(..., min_length=1)
+    explanation: str = Field(..., min_length=5)
+
+
+class StructuredMCQBatch(BaseModel):
+    questions: list[GeneratedMCQItem] = Field(default_factory=list)
+
+
 class AssessmentGenerateRequest(BaseModel):
     skill: str = Field(..., min_length=1)
-    difficulty: Literal["beginner", "intermediate", "advanced"] = "intermediate"
-    question_count: int = Field(default=5, ge=1, le=20)
-
-
-class GeneratedMCQ(BaseModel):
-    question: str
-    options: list[str] = Field(..., min_length=4, max_length=4)
-    correct_answer: str
-    explanation: str
+    difficulty: Literal["beginner", "intermediate", "advanced"] = Field(
+        default="intermediate"
+    )
+    count: int = Field(default=5, ge=1, le=15)
 
 
 class AssessmentGenerateResponse(BaseModel):
-    questions: list[GeneratedMCQ] = Field(default_factory=list)
+    skill: str
+    difficulty: str
+    questions: list[GeneratedMCQItem] = Field(default_factory=list)
+    filtered_duplicates: int = Field(default=0, ge=0)
+    source: Literal["ai", "fallback"] = "ai"
 
 
 # --- 6. Mock Interview Engine & Evaluation ---
@@ -207,55 +240,3 @@ class InterviewEvaluateResponse(BaseModel):
     strong_points: list[str] = Field(default_factory=list)
     improvement_areas: list[str] = Field(default_factory=list)
     suggested_answer_outline: str
-
-
-class JobIndexRequest(BaseModel):
-    job_id: str = Field(..., min_length=1)
-    title: str = Field(..., min_length=1)
-    description: str = Field(default="")
-    required_skills: list[str] = Field(default_factory=list)
-    company: str = Field(default="")
-    domain: str = Field(default="")
-
-
-class JobIndexResponse(BaseModel):
-    job_id: str
-    indexed: bool
-    collection: str = "job_descriptions"
-
-
-class CourseCatalogItem(BaseModel):
-    course_id: str = Field(..., min_length=1)
-    title: str = Field(..., min_length=1)
-    description: str = Field(default="")
-    skills_taught: list[str] = Field(default_factory=list)
-    category: str = Field(default="")
-    difficulty: str = Field(default="")
-    duration: str = Field(default="")
-
-
-class CourseRecommendationRequest(BaseModel):
-    missing_skills: list[str] = Field(default_factory=list)
-    current_skills: list[str] = Field(default_factory=list)
-    target_role: str = Field(default="")
-    target_description: str = Field(default="")
-    enrolled_course_ids: list[str] = Field(default_factory=list)
-    courses: list[CourseCatalogItem] = Field(default_factory=list)
-    top_k: int = Field(default=5, ge=1, le=20)
-
-
-class RecommendedCourseItem(BaseModel):
-    course_id: str
-    title: str
-    category: str = ""
-    difficulty: str = ""
-    duration: str = ""
-    relevance_score: int = Field(..., ge=0, le=100)
-    semantic_similarity: float = Field(..., ge=0.0, le=1.0)
-    skill_coverage_score: float = Field(..., ge=0.0, le=1.0)
-    covered_missing_skills: list[str] = Field(default_factory=list)
-    rationale: str
-
-
-class CourseRecommendationResponse(BaseModel):
-    recommendations: list[RecommendedCourseItem] = Field(default_factory=list)

@@ -79,4 +79,14 @@ export const listJobsQuerySchema = z.object({
 
 export const applicantsQuerySchema = z.object({
   status: z.string().optional(),
+  jobId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+  q: z.string().trim().max(100).optional(),
+  minScore: z.coerce.number().min(0).max(100).optional(),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce.number().int().min(1).max(50).optional().default(15),
+});
+
+export const bulkApplicationStatusSchema = z.object({
+  applicationIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).min(1).max(100),
+  status: z.enum(["Pending", "Shortlisted", "Interview", "Accepted", "Rejected"]),
 });

@@ -6,7 +6,10 @@ import {
   type RecruiterJobCreateInput,
   type RecruiterJobUpdateInput,
 } from "../services/recruiter-job.service.js";
-import { recruiterApplicantService } from "../services/recruiter-applicant.service.js";
+import {
+  recruiterApplicantService,
+  type ApplicantListFilters,
+} from "../services/recruiter-applicant.service.js";
 import { recruiterProfileService } from "../services/recruiter-profile.service.js";
 import { notificationService } from "../services/notification.service.js";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
@@ -19,6 +22,7 @@ import {
   recruiterProfilePatchSchema,
   applicantsQuerySchema,
   listJobsQuerySchema,
+  bulkApplicationStatusSchema,
 } from "../validators/recruiter.validator.js";
 
 function routeParam(
@@ -218,18 +222,60 @@ export const listApplicants = async (
 ): Promise<void> => {
   try {
     const parsed = applicantsQuerySchema.safeParse(req.query);
-    const filters =
-      parsed.success && parsed.data.status !== undefined
-        ? { status: parsed.data.status }
-        : {};
-    const data = await recruiterApplicantService.listApplicants(
-      req.user!.userId,
-      filters,
-    );
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid query", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const filters = Object.fromEntries(
+      Object.entries(parsed.data).filter(([, v]) => v !== undefined && v !== ""),
+    ) as ApplicantListFilters;
+    const data = await recruiterApplicantService.listApplicants(req.user!.userId, filters);
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     console.error(error);
     sendError(res, 500, "Failed to list applicants");
+  }
+};
+
+export const getCandidate = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const applicationId = routeParam(req.params["applicationId"]);
+    if (!applicationId) {
+      sendError(res, 400, "Application ID required");
+      return;
+    }
+    const data = await recruiterApplicantService.getCandidate(req.user!.userId, applicationId);
+    sendSuccess(res, 200, "OK", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to load candidate");
+  }
+};
+
+export const bulkPatchApplications = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = bulkApplicationStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid body", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const data = await recruiterApplicantService.bulkUpdateStatus(
+      req.user!.userId,
+      parsed.data.applicationIds,
+      parsed.data.status,
+    );
+    sendSuccess(res, 200, `${data.updated} application(s) updated`, data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to update applications");
   }
 };
 

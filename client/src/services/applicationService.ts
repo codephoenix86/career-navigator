@@ -29,9 +29,62 @@ export interface RecruiterApplicantItem {
   missingSkills?: string[];
   matchExplanation?: string | null;
   matchSource?: "ai" | "fallback" | null;
-  status: "Pending" | "Shortlisted" | "Interview" | "Accepted" | "Rejected";
+  status: RecruiterApplicantStatus;
   resumeUrl: string | null;
+  studentId?: string;
+  jobId?: string;
+  avatar?: string | null;
+  college?: string | null;
+  branch?: string | null;
+  cgpa?: string | null;
+  verifiedSkills?: string[];
+  appliedAt?: string | null;
 }
+
+export type RecruiterApplicantStatus = "Pending" | "Shortlisted" | "Interview" | "Accepted" | "Rejected";
+
+export type ApplicantQuery = {
+  status?: string;
+  jobId?: string;
+  q?: string;
+  minScore?: number;
+  page?: number;
+  limit?: number;
+};
+
+export type RecruiterApplicantsPage = {
+  applicants: RecruiterApplicantItem[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+  counts: Record<"all" | RecruiterApplicantStatus, number>;
+};
+
+export type CandidateProfile = {
+  applicationId: string;
+  jobTitle: string;
+  status: RecruiterApplicantStatus;
+  appliedAt: string | null;
+  timeline: Array<{ status: string; changedAt: string; actor: string; note: string | null }>;
+  candidate: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    avatar: string | null;
+    bio: string | null;
+    college: string | null;
+    branch: string | null;
+    cgpa: string | null;
+    semester: string | null;
+    location: string | null;
+    experienceSummary: string | null;
+    skills: string[];
+    verifiedSkills: Array<{ skill: string; score: number; verifiedAt: string }>;
+    projects: string[];
+    achievements: string[];
+    codingProfiles: Partial<Record<"leetcode" | "codechef" | "codeforces" | "github" | "linkedin" | "portfolio", string | null>>;
+    resumeUrl: string | null;
+  };
+};
 
 export const applicationService = {
   getApplications: async (): Promise<StudentApplicationItem[]> => {
@@ -48,11 +101,30 @@ export const applicationService = {
     return data.data;
   },
 
-  getApplicants: async (status = "all"): Promise<RecruiterApplicantItem[]> => {
-    const { data } = await api.get<
-      ApiEnvelope<{ applicants: RecruiterApplicantItem[] }>
-    >("/recruiter/applicants", { params: { status } });
-    return data.data.applicants;
+  getApplicants: async (query: ApplicantQuery = {}): Promise<RecruiterApplicantsPage> => {
+    const params = Object.fromEntries(
+      Object.entries(query).filter(([, v]) => v !== undefined && v !== "" && v !== "all" && v !== 0),
+    );
+    const { data } = await api.get<ApiEnvelope<RecruiterApplicantsPage>>("/recruiter/applicants", { params });
+    return data.data;
+  },
+
+  getCandidate: async (applicationId: string): Promise<CandidateProfile> => {
+    const { data } = await api.get<ApiEnvelope<CandidateProfile>>(
+      `/recruiter/applications/${applicationId}/candidate`,
+    );
+    return data.data;
+  },
+
+  bulkUpdateStatus: async (
+    applicationIds: string[],
+    status: RecruiterApplicantStatus,
+  ): Promise<{ updated: number; unchanged: number; skipped: number }> => {
+    const { data } = await api.patch<ApiEnvelope<{ updated: number; unchanged: number; skipped: number }>>(
+      "/recruiter/applications/bulk-status",
+      { applicationIds, status },
+    );
+    return data.data;
   },
 
   updateStatus: async (

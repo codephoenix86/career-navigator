@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import SkillTag from "@/components/SkillTag";
@@ -13,10 +14,15 @@ import { toast } from "@/components/ui/use-toast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { resolveFileUrl } from "@/lib/url";
-import { Mail, BriefcaseBusiness } from "lucide-react";
+import { Mail, BriefcaseBusiness, GraduationCap, BadgeCheck } from "lucide-react";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 interface ApplicantCardProps {
   applicant: RecruiterApplicantItem;
+  selected?: boolean;
+  onSelectChange?: (selected: boolean) => void;
+  onOpenProfile?: () => void;
+  onStatusChanged?: () => void;
 }
 
 const statusBadgeClass = (status: string): string => {
@@ -41,9 +47,11 @@ const initials = (name: string): string => {
   return (p[0][0] + p[p.length - 1][0]).toUpperCase();
 };
 
-const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
+const ApplicantCard = ({ applicant, selected = false, onSelectChange, onOpenProfile, onStatusChanged }: ApplicantCardProps) => {
   const [status, setStatus] = useState(applicant.status);
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => setStatus(applicant.status), [applicant.status]);
 
   const onStatusChange = async (nextStatus: string): Promise<void> => {
     const prev = status;
@@ -54,8 +62,10 @@ const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
         applicant.applicationId,
         nextStatus as RecruiterApplicantItem["status"],
       );
+      toast({ title: `${applicant.name} moved to ${nextStatus}` });
+      onStatusChanged?.();
     } catch (e) {
-      console.error("Failed to update applicant status:", e);
+      toast({ title: "Could not update status", description: getApiErrorMessage(e), variant: "destructive" });
       setStatus(prev);
     } finally {
       setIsSaving(false);
@@ -82,9 +92,22 @@ const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-card transition-shadow hover:shadow-card-hover sm:p-5">
+    <div
+      className={cn(
+        "rounded-xl border bg-card p-4 shadow-card transition-shadow hover:shadow-card-hover sm:p-5",
+        selected ? "border-primary ring-1 ring-primary/40" : "border-border",
+      )}
+    >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 flex-1 gap-4">
+          {onSelectChange && (
+            <Checkbox
+              className="mt-4"
+              checked={selected}
+              onCheckedChange={(v) => onSelectChange(v === true)}
+              aria-label={`Select ${applicant.name}`}
+            />
+          )}
           <Avatar className="h-12 w-12 shrink-0 rounded-xl border border-border">
             <AvatarFallback className="rounded-xl bg-primary/10 font-display text-sm font-semibold text-primary">
               {initials(applicant.name)}
@@ -92,9 +115,13 @@ const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
           </Avatar>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h4 className="font-display font-semibold text-foreground">
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                className="text-left font-display font-semibold text-foreground hover:text-primary hover:underline"
+              >
                 {applicant.name}
-              </h4>
+              </button>
               <Badge
                 variant="outline"
                 className={cn(
@@ -114,8 +141,29 @@ const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
             </a>
             <p className="mt-2 flex items-start gap-1.5 text-sm text-muted-foreground">
               <BriefcaseBusiness className="mt-0.5 h-3.5 w-3.5 shrink-0 stroke-[1.65]" />
-              <span>Applied for: {applicant.appliedFor}</span>
+              <span>
+                Applied for: {applicant.appliedFor}
+                {applicant.appliedAt
+                  ? ` · ${new Date(applicant.appliedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`
+                  : ""}
+              </span>
             </p>
+            {(applicant.college || applicant.branch || applicant.cgpa) && (
+              <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
+                <GraduationCap className="mt-0.5 h-3.5 w-3.5 shrink-0 stroke-[1.65]" />
+                <span>
+                  {[applicant.college, applicant.branch, applicant.cgpa ? `CGPA ${applicant.cgpa}` : null]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </p>
+            )}
+            {(applicant.verifiedSkills?.length ?? 0) > 0 && (
+              <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <BadgeCheck className="h-3.5 w-3.5" />
+                Verified: {applicant.verifiedSkills!.join(", ")}
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground">
                 Match
@@ -146,12 +194,17 @@ const ApplicantCard = ({ applicant }: ApplicantCardProps) => {
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col gap-2 border-t border-border pt-4 sm:flex-row lg:w-52 lg:border-0 lg:pt-0">
+        <div className="flex shrink-0 flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:flex-wrap lg:w-44 lg:flex-col lg:border-0 lg:pt-0">
           <ApplicantStatusSelect
             value={status}
             onChange={onStatusChange}
             disabled={isSaving}
           />
+          {onOpenProfile && (
+            <Button size="sm" variant="outline" onClick={onOpenProfile}>
+              View profile
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={onViewResume}>
             View resume
           </Button>

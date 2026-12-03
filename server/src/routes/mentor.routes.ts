@@ -41,6 +41,8 @@ import {
   listMentorNotifications,
   markMentorNotificationRead,
   markAllMentorNotificationsRead,
+  getMentorStudentProgress,
+  listAtRiskStudents,
 } from "../controllers/mentor-portal.controller.js";
 
 const router = Router();
@@ -51,6 +53,8 @@ router.use(authorize("mentor"));
 
 router.get("/dashboard", getMentorDashboard);
 router.get("/students", listMentorStudents);
+router.get("/students/at-risk", listAtRiskStudents);
+router.get("/students/:studentId/progress", getMentorStudentProgress);
 router.get("/notes", listMentorSentNotes);
 router.post("/notes", sendMentorNote);
 router.get("/notifications", listMentorNotifications);

@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import StatsCard from "@/components/StatsCard";
 import ProfileCompletion from "@/components/mentor/ProfileCompletion";
 import UpcomingClasses from "@/components/mentor/UpcomingClasses";
 import TopStudents from "@/components/mentor/TopStudents";
+import AtRiskPanel from "@/components/mentor/AtRiskPanel";
 import { Button } from "@/components/ui/button";
 import { mentorPortalService } from "@/services/mentorPortal.service";
-import { AlertTriangle, BookOpen, MonitorPlay, TrendingUp, UsersRound } from "lucide-react";
+import { BookOpen, MonitorPlay, TrendingUp, UsersRound } from "lucide-react";
 
 const MentorHome = () => {
   const { data, isLoading, isError, refetch } = useQuery({
@@ -65,17 +65,7 @@ const MentorHome = () => {
         />
       </div>
 
-      {data && data.completion.atRisk > 0 && (
-        <div className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-200">
-            <AlertTriangle className="h-4 w-4" />
-            {data.completion.atRisk} student{data.completion.atRisk === 1 ? " is" : "s are"} falling behind in your courses.
-          </p>
-          <Button asChild size="sm" variant="outline">
-            <Link to="/mentor/students?atRisk=true">Review at-risk students</Link>
-          </Button>
-        </div>
-      )}
+      <AtRiskPanel />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <UpcomingClasses />

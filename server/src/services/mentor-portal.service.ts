@@ -12,8 +12,8 @@ const DAY_MS = 86_400_000;
 /** A learner is "at risk" when they've gone quiet or barely started (MEN-07). */
 export const AT_RISK_RULES = {
   inactiveDays: 14,
-  slowStartDays: 21,
-  slowStartProgress: 20,
+  slowStartDays: 14,
+  slowStartProgress: 25,
 } as const;
 
 type EnrollmentLean = {
@@ -36,7 +36,7 @@ export function riskReasons(e: Pick<EnrollmentLean, "status" | "progress" | "enr
   const idleDays = Math.floor((now.getTime() - new Date(lastSeen).getTime()) / DAY_MS);
   const enrolledDays = Math.floor((now.getTime() - new Date(enrolledAt).getTime()) / DAY_MS);
   if (idleDays >= AT_RISK_RULES.inactiveDays) reasons.push(`No activity for ${idleDays} days`);
-  if (enrolledDays >= AT_RISK_RULES.slowStartDays && e.progress < AT_RISK_RULES.slowStartProgress) {
+  if (enrolledDays > AT_RISK_RULES.slowStartDays && e.progress < AT_RISK_RULES.slowStartProgress) {
     reasons.push(`Only ${e.progress}% done after ${enrolledDays} days`);
   }
   return reasons;
@@ -188,6 +188,83 @@ class MentorPortalService {
       },
       courses: courses.map((c) => ({ id: c._id.toString(), title: c.title })),
       rules: AT_RISK_RULES,
+    };
+  }
+
+  /** One student's progress across this mentor's courses, module by module (MEN-06). */
+  async getStudentProgress(mentorId: string, studentId: string) {
+    if (!Types.ObjectId.isValid(studentId)) throw new AppError(404, "Student not found");
+    if (!(await this.isMyStudent(mentorId, studentId))) {
+      throw new AppError(403, "This student isn't in your courses or sessions");
+    }
+    const mid = new Types.ObjectId(mentorId);
+    const sid = new Types.ObjectId(studentId);
+    const now = new Date();
+    const [student, enrollments, sessions, notes] = await Promise.all([
+      User.findById(sid).select("name email avatar college branch cgpa semester studentSkills verifiedSkills").lean(),
+      Enrollment.find({ mentorId: mid, studentId: sid }).lean<EnrollmentLean[]>(),
+      LiveSession.find({ mentorId: mid, attendees: sid }).select("topic scheduledAt status").sort({ scheduledAt: -1 }).lean(),
+      Notification.countDocuments({ senderId: mid, userId: sid, type: "guidance_note" }),
+    ]);
+    if (!student) throw new AppError(404, "Student not found");
+    const courses = await Course.find({ _id: { $in: enrollments.map((e) => e.courseId) } })
+      .select("title modules")
+      .lean();
+    const courseById = new Map(courses.map((c) => [c._id.toString(), c]));
+
+    return {
+      student: {
+        id: student._id.toString(),
+        name: student.name,
+        email: student.email,
+        avatar: student.avatar ?? null,
+        college: student.college ?? null,
+        branch: student.branch ?? null,
+        cgpa: student.cgpa ?? null,
+        semester: student.semester ?? null,
+        skills: student.studentSkills ?? [],
+        verifiedSkills: (student.verifiedSkills ?? []).map((v) => ({ skill: v.skill, score: v.score })),
+      },
+      courses: enrollments.map((e) => {
+        const course = courseById.get(e.courseId.toString());
+        const done = new Map(
+          (e.moduleProgress ?? []).filter((m) => m.completed).map((m) => [m.moduleId.toString(), m as { completedAt?: Date | null }]),
+        );
+        const modules = [...(course?.modules ?? [])]
+          .sort((a, b) => a.order - b.order)
+          .map((m) => {
+            const id = String((m as { _id?: unknown })._id);
+            const entry = done.get(id);
+            return {
+              id,
+              title: m.title,
+              isRequired: (m as { isRequired?: boolean }).isRequired ?? true,
+              completed: !!entry,
+              completedAt: entry?.completedAt ? new Date(entry.completedAt).toISOString() : null,
+            };
+          });
+        const reasons = riskReasons(e, now);
+        return {
+          courseId: e.courseId.toString(),
+          courseTitle: course?.title ?? "Course",
+          progress: Math.round(e.progress ?? 0),
+          status: e.status,
+          enrolledAt: new Date(e.enrolledAt ?? e.createdAt).toISOString(),
+          lastActiveAt: e.lastAccessedAt ? new Date(e.lastAccessedAt).toISOString() : null,
+          completedModules: modules.filter((m) => m.completed && m.isRequired).length,
+          totalModules: modules.filter((m) => m.isRequired).length,
+          modules,
+          atRisk: reasons.length > 0,
+          riskReasons: reasons,
+        };
+      }),
+      sessionsAttended: sessions.map((s) => ({
+        id: s._id.toString(),
+        topic: s.topic,
+        scheduledAt: new Date(s.scheduledAt).toISOString(),
+        status: s.status,
+      })),
+      notesSent: notes,
     };
   }
 

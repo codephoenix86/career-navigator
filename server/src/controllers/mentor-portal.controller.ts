@@ -119,3 +119,21 @@ export const markAllMentorNotificationsRead = async (req: Request, res: Response
     fail(res, error, "Failed to update notifications");
   }
 };
+
+export const getMentorStudentProgress = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const data = await mentorPortalService.getStudentProgress(req.user!.userId, String(req.params["studentId"] ?? ""));
+    sendSuccess(res, 200, "OK", data);
+  } catch (error) {
+    fail(res, error, "Failed to load student progress");
+  }
+};
+
+export const listAtRiskStudents = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const data = await mentorPortalService.listStudents(req.user!.userId, { atRiskOnly: true });
+    sendSuccess(res, 200, "OK", { students: data.students, rules: data.rules });
+  } catch (error) {
+    fail(res, error, "Failed to load at-risk students");
+  }
+};

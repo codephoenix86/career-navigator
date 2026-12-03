@@ -63,7 +63,42 @@ export type MentorNotification = {
   createdAt: string;
 };
 
+export type MentorStudentProgress = {
+  student: {
+    id: string;
+    name: string;
+    email: string;
+    avatar: string | null;
+    college: string | null;
+    branch: string | null;
+    cgpa: string | null;
+    semester: string | null;
+    skills: string[];
+    verifiedSkills: Array<{ skill: string; score: number }>;
+  };
+  courses: Array<{
+    courseId: string;
+    courseTitle: string;
+    progress: number;
+    status: string;
+    enrolledAt: string;
+    lastActiveAt: string | null;
+    completedModules: number;
+    totalModules: number;
+    modules: Array<{ id: string; title: string; isRequired: boolean; completed: boolean; completedAt: string | null }>;
+    atRisk: boolean;
+    riskReasons: string[];
+  }>;
+  sessionsAttended: Array<{ id: string; topic: string; scheduledAt: string; status: string }>;
+  notesSent: number;
+};
+
 export const mentorPortalService = {
+  getStudentProgress: async (studentId: string): Promise<MentorStudentProgress> => {
+    const { data } = await api.get<ApiEnvelope<MentorStudentProgress>>(`/mentor/students/${studentId}/progress`);
+    return data.data;
+  },
+
   getDashboard: async (): Promise<MentorDashboard> => {
     const { data } = await api.get<ApiEnvelope<MentorDashboard>>("/mentor/dashboard");
     return data.data;

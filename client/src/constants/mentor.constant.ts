@@ -1,14 +1,7 @@
-import type { Student, Assignment } from "@/types/mentor.types";
+import type { Assignment } from "@/types/mentor.types";
 
 // ── Mock Data ────────────────────────────────────────────────
 
-
-export const MOCK_STUDENTS: Student[] = [
-  { id: 1, name: "Aarav Sharma", skill: "React", progress: 92 },
-  { id: 2, name: "Anjali Verma", skill: "DSA", progress: 88 },
-  { id: 3, name: "Rohan Gupta", skill: "Python", progress: 84 },
-  { id: 4, name: "Neha Singh", skill: "ML", progress: 76 },
-];
 
 export const MOCK_ASSIGNMENTS: Assignment[] = [
   {

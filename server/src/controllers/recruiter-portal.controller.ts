@@ -3,9 +3,14 @@ import { recruiterDashboardService } from "../services/recruiter-dashboard.servi
 import { recruiterMarketInsightsService } from "../services/recruiter-market-insights.service.js";
 import {
   recruiterJobService,
+  type RecruiterJobCreateInput,
   type RecruiterJobUpdateInput,
 } from "../services/recruiter-job.service.js";
-import { recruiterApplicantService } from "../services/recruiter-applicant.service.js";
+import {
+  recruiterApplicantService,
+  type ApplicantListFilters,
+  type ScheduleInterviewInput,
+} from "../services/recruiter-applicant.service.js";
 import { recruiterProfileService } from "../services/recruiter-profile.service.js";
 import { notificationService } from "../services/notification.service.js";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
@@ -17,6 +22,9 @@ import {
   patchRecruiterApplicationSchema,
   recruiterProfilePatchSchema,
   applicantsQuerySchema,
+  listJobsQuerySchema,
+  bulkApplicationStatusSchema,
+  scheduleInterviewSchema,
 } from "../validators/recruiter.validator.js";
 
 function routeParam(
@@ -83,7 +91,12 @@ export const getMarketInsights = async (
 
 export const listJobs = async (req: Request, res: Response): Promise<void> => {
   try {
-    const data = await recruiterJobService.listJobs(req.user!.userId);
+    const parsed = listJobsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid query", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const data = await recruiterJobService.listJobs(req.user!.userId, parsed.data);
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     console.error(error);
@@ -117,14 +130,16 @@ export const postJob = async (req: Request, res: Response): Promise<void> => {
       sendError(res, 400, "Invalid body", parsed.error.flatten().fieldErrors);
       return;
     }
-    const { requirements, ...rest } = parsed.data;
-    const payload = {
-      ...rest,
-      ...(requirements !== undefined ? { requirements } : {}),
-    };
+    const payload = Object.fromEntries(
+      Object.entries(parsed.data).filter(([, v]) => v !== undefined),
+    ) as RecruiterJobCreateInput;
     const data = await recruiterJobService.createJob(req.user!.userId, payload);
-    sendSuccess(res, 201, "Internship published", data);
+    sendSuccess(res, 201, data.status === "draft" ? "Draft saved" : "Internship published", data);
   } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
     console.error(error);
     sendError(res, 500, "Failed to create listing");
   }
@@ -184,24 +199,137 @@ export const closeJob = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
+export const deleteJob = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const jobId = routeParam(req.params["jobId"]);
+    if (!jobId) {
+      sendError(res, 400, "Job ID required");
+      return;
+    }
+    const data = await recruiterJobService.deleteJob(req.user!.userId, jobId);
+    sendSuccess(res, 200, data.outcome === "deleted" ? "Listing deleted" : "Listing archived", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to delete listing");
+  }
+};
+
 export const listApplicants = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
   try {
     const parsed = applicantsQuerySchema.safeParse(req.query);
-    const filters =
-      parsed.success && parsed.data.status !== undefined
-        ? { status: parsed.data.status }
-        : {};
-    const data = await recruiterApplicantService.listApplicants(
-      req.user!.userId,
-      filters,
-    );
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid query", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const filters = Object.fromEntries(
+      Object.entries(parsed.data).filter(([, v]) => v !== undefined && v !== ""),
+    ) as ApplicantListFilters;
+    const data = await recruiterApplicantService.listApplicants(req.user!.userId, filters);
     sendSuccess(res, 200, "OK", data);
   } catch (error) {
     console.error(error);
     sendError(res, 500, "Failed to list applicants");
+  }
+};
+
+export const exportApplicants = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = applicantsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid query", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const { page: _p, limit: _l, ...rest } = parsed.data;
+    const filters = Object.fromEntries(
+      Object.entries(rest).filter(([, v]) => v !== undefined && v !== ""),
+    ) as ApplicantListFilters;
+    const { csv } = await recruiterApplicantService.exportApplicantsCsv(req.user!.userId, filters);
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="applicants-${stamp}.csv"`);
+    res.status(200).send(csv);
+  } catch (error) {
+    console.error(error);
+    sendError(res, 500, "Failed to export applicants");
+  }
+};
+
+export const getCandidate = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const applicationId = routeParam(req.params["applicationId"]);
+    if (!applicationId) {
+      sendError(res, 400, "Application ID required");
+      return;
+    }
+    const data = await recruiterApplicantService.getCandidate(req.user!.userId, applicationId);
+    sendSuccess(res, 200, "OK", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to load candidate");
+  }
+};
+
+export const scheduleInterview = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const applicationId = routeParam(req.params["applicationId"]);
+    if (!applicationId) {
+      sendError(res, 400, "Application ID required");
+      return;
+    }
+    const parsed = scheduleInterviewSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid interview details", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const input = Object.fromEntries(
+      Object.entries(parsed.data).filter(([, v]) => v !== undefined),
+    ) as ScheduleInterviewInput;
+    const data = await recruiterApplicantService.scheduleInterview(req.user!.userId, applicationId, input, {
+      ipAddress: req.ip ?? null,
+    });
+    sendSuccess(res, 200, "Interview scheduled", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to schedule interview");
+  }
+};
+
+export const bulkPatchApplications = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = bulkApplicationStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid body", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const data = await recruiterApplicantService.bulkUpdateStatus(
+      req.user!.userId,
+      parsed.data.applicationIds,
+      parsed.data.status,
+      { ipAddress: req.ip ?? null },
+    );
+    sendSuccess(res, 200, `${data.updated} application(s) updated`, data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to update applications");
   }
 };
 
@@ -224,6 +352,7 @@ export const patchApplication = async (
       req.user!.userId,
       applicationId,
       parsed.data.status,
+      { ipAddress: req.ip ?? null },
     );
     sendSuccess(res, 200, "Application updated", data);
   } catch (error) {
@@ -267,6 +396,7 @@ export const patchProfile = async (
     const profilePatch = Object.fromEntries(
       Object.entries(parsed.data).filter(([, v]) => v !== undefined),
     ) as {
+      name?: string;
       companyName?: string;
       companyEmail?: string | null;
     };

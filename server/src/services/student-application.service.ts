@@ -9,6 +9,7 @@ import { Job } from "../models/job.model.js";
 import { User } from "../models/user.model.js";
 import { computeMatchScore } from "../utils/match-score.utils.js";
 import { AppError } from "./auth.service.js";
+import { serializeInterview } from "../utils/interview.utils.js";
 import { notificationService } from "./notification.service.js";
 
 interface PopulatedJob {
@@ -48,6 +49,33 @@ function timelineOf(app: {
     entries.push({ status: app.status, changedAt: app.updatedAt, note: null, actor: "system" });
   }
   return entries;
+}
+
+
+/** Returns a human-readable reason when the student doesn't meet the listing's criteria. */
+export function eligibilityProblem(
+  eligibility: { minCgpa?: number | null; allowedBranches?: string[] } | undefined,
+  cgpa: string | null,
+  branch: string | null,
+): string | null {
+  if (!eligibility) return null;
+  const min = eligibility.minCgpa ?? null;
+  if (min !== null) {
+    const value = cgpa ? Number.parseFloat(cgpa) : Number.NaN;
+    if (Number.isNaN(value)) return `This internship requires a minimum CGPA of ${min}. Add your CGPA to your profile first.`;
+    if (value < min) return `This internship requires a minimum CGPA of ${min}.`;
+  }
+  const branches = eligibility.allowedBranches ?? [];
+  if (branches.length > 0) {
+    const mine = (branch ?? "").trim().toLowerCase();
+    if (!mine) return `This internship is open to ${branches.join(", ")}. Add your branch to your profile first.`;
+    const ok = branches.some((b) => {
+      const want = b.trim().toLowerCase();
+      return mine === want || mine.includes(want) || want.includes(mine);
+    });
+    if (!ok) return `This internship is open to ${branches.join(", ")} only.`;
+  }
+  return null;
 }
 
 class StudentApplicationService {
@@ -106,6 +134,7 @@ class StudentApplicationService {
               updatedAt: a.updatedAt as Date,
             }),
             canWithdraw: WITHDRAWABLE_STATUSES.includes(a.status),
+            interview: a.status === "Interview" ? serializeInterview(a.interviewDetails) : null,
             recruiter: job.recruiterId ? contactById.get(job.recruiterId.toString()) ?? null : null,
           },
         ];
@@ -121,6 +150,9 @@ class StudentApplicationService {
     if (!job) {
       throw new AppError(404, "Internship not found");
     }
+    if (job.applicationDeadline && job.applicationDeadline <= new Date()) {
+      throw new AppError(410, "Applications for this internship have closed");
+    }
 
     const existing = await Application.findOne({ studentId, jobId });
     if (existing) {
@@ -128,8 +160,12 @@ class StudentApplicationService {
     }
 
     const user = await User.findById(studentId)
-      .select("studentSkills name")
+      .select("studentSkills name cgpa branch")
       .lean();
+    const ineligible = eligibilityProblem(job.eligibility, user?.cgpa ?? null, user?.branch ?? null);
+    if (ineligible) {
+      throw new AppError(403, ineligible);
+    }
     const studentSkills = user?.studentSkills ?? [];
     const matchScore = computeMatchScore(studentSkills, job.skills);
 

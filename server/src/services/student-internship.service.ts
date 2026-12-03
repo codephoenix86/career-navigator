@@ -1,5 +1,5 @@
 import { isValidObjectId, Types } from "mongoose";
-import { Job, type IJob } from "../models/job.model.js";
+import { Job, openJobFilter, type IJob } from "../models/job.model.js";
 import { Application } from "../models/application.model.js";
 import { User } from "../models/user.model.js";
 import { formatRelativeTime } from "../utils/time.utils.js";
@@ -35,6 +35,12 @@ function toCard(
     postedDate: formatRelativeTime(job.createdAt),
     applicants: applicantCount,
     matchScore,
+    applicationDeadline: job.applicationDeadline ? job.applicationDeadline.toISOString() : null,
+    openingsCount: job.openingsCount ?? 1,
+    eligibility: {
+      minCgpa: job.eligibility?.minCgpa ?? null,
+      allowedBranches: job.eligibility?.allowedBranches ?? [],
+    },
   };
 }
 
@@ -62,7 +68,7 @@ class StudentInternshipService {
     if (!isValidObjectId(jobId)) {
       throw new AppError(404, "Internship not found");
     }
-    const job = await Job.findOne({ _id: jobId, isActive: true }).lean();
+    const job = await Job.findOne({ _id: jobId, ...openJobFilter() }).lean();
     if (!job) {
       throw new AppError(404, "Internship not found");
     }
@@ -72,7 +78,7 @@ class StudentInternshipService {
   async listJobs(studentId: string, filters: JobListFilters = {}) {
     const studentSkills = await this.studentSkills(studentId);
 
-    const q: Record<string, unknown> = { isActive: true };
+    const q: Record<string, unknown> = { $and: [openJobFilter()] };
 
     if (filters.location && filters.location !== "all") {
       q.location = new RegExp(escapeRegex(filters.location), "i");

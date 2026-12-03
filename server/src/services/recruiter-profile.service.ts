@@ -20,11 +20,14 @@ class RecruiterProfileService {
 
   async patchProfile(
     recruiterId: string,
-    body: { companyName?: string; companyEmail?: string | null },
+    body: { name?: string; companyName?: string; companyEmail?: string | null },
   ) {
     const user = await User.findById(recruiterId);
     if (!user) {
       throw new AppError(404, "User not found");
+    }
+    if (body.name !== undefined) {
+      user.name = body.name.trim();
     }
     if (body.companyName !== undefined) {
       user.companyName = body.companyName.trim() || null;

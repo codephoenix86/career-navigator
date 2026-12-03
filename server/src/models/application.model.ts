@@ -20,6 +20,19 @@ export interface IApplicationTimelineEntry {
   actor: "student" | "recruiter" | "system";
 }
 
+export const MEETING_TYPES = ["google_meet", "zoom", "teams", "in_person", "phone"] as const;
+export type MeetingType = (typeof MEETING_TYPES)[number];
+
+export interface IInterviewDetails {
+  scheduledAt: Date;
+  durationMinutes: number;
+  meetingType: MeetingType;
+  /** Video link, or the address for in-person / number for phone. */
+  meetingUrl: string | null;
+  location: string | null;
+  notesToCandidate: string | null;
+}
+
 export interface IApplication {
   _id: Types.ObjectId;
   studentId: Types.ObjectId;
@@ -29,6 +42,7 @@ export interface IApplication {
   /** Every stage change, oldest first (STU-11). */
   timeline: IApplicationTimelineEntry[];
   withdrawnAt?: Date | null;
+  interviewDetails?: IInterviewDetails | null;
   createdAt: Date;
   updatedAt: Date;
 
@@ -82,6 +96,20 @@ const applicationSchema = new Schema<IApplication>(
       default: [],
     },
     withdrawnAt: { type: Date, default: null },
+    interviewDetails: {
+      type: new Schema<IInterviewDetails>(
+        {
+          scheduledAt: { type: Date, required: true },
+          durationMinutes: { type: Number, required: true, min: 10, max: 240 },
+          meetingType: { type: String, enum: MEETING_TYPES, required: true },
+          meetingUrl: { type: String, default: null, maxlength: 1000 },
+          location: { type: String, default: null, maxlength: 300 },
+          notesToCandidate: { type: String, default: null, maxlength: 1000 },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
     semanticMatchScore: { type: Number, default: null },
     semanticSimilarity: { type: Number, default: null },
     skillOverlapScore: { type: Number, default: null },

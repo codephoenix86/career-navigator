@@ -1,5 +1,4 @@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
-import { STATUS_PIE_DATA } from "@/constants/recruiter.constants";
 import type { StatusPieItem } from "@/types/recruiter.types";
 
 type ApplicantStatusChartProps = {
@@ -7,12 +6,17 @@ type ApplicantStatusChartProps = {
 };
 
 const ApplicantStatusChart = ({ data }: ApplicantStatusChartProps) => {
-  const chartData = data && data.length > 0 ? data : STATUS_PIE_DATA;
+  const chartData = (data ?? []).filter((d) => d.value > 0);
   return (
     <div className="glass-card rounded-lg p-5">
       <h3 className="font-semibold text-foreground mb-4">
         Applicant Status Distribution
       </h3>
+      {chartData.length === 0 ? (
+        <div className="flex h-[250px] items-center justify-center text-sm text-muted-foreground">
+          No applications yet
+        </div>
+      ) : (
       <ResponsiveContainer width="100%" height={250}>
         <PieChart>
           <Pie
@@ -30,6 +34,7 @@ const ApplicantStatusChart = ({ data }: ApplicantStatusChartProps) => {
           <Tooltip />
         </PieChart>
       </ResponsiveContainer>
+      )}
     </div>
   );
 };

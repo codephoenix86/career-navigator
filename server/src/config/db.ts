@@ -9,7 +9,7 @@ const connectDB = async (): Promise<void> => {
 
   try {
     const conn = await mongoose.connect(ENV.MONGODB_URI, {
-      dbName: "internportal",
+      dbName: "career-navigator",
     });
     console.log(`[db] connected host=${conn.connection.host} db=${conn.connection.name}`);
   } catch (error) {

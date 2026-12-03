@@ -17,6 +17,7 @@ import { ProfileView } from "../models/profile-view.model.js";
 import { RecruiterAudit } from "../models/recruiter-audit.model.js";
 import { CourseQuiz } from "../models/course-quiz.model.js";
 import { QuizAttempt } from "../models/quiz-attempt.model.js";
+import { SessionAttendance } from "../models/session-attendance.model.js";
 import { AssessmentRequest } from "../models/assessment-request.model.js";
 import { COURSE_LESSONS } from "./course-content.js";
 import { describeRole } from "./job-descriptions.js";
@@ -530,6 +531,7 @@ async function seed() {
     RecruiterAudit.collection.deleteMany({}),
     CourseQuiz.deleteMany({}),
     QuizAttempt.deleteMany({}),
+    SessionAttendance.deleteMany({}),
   ]);
   console.log("✅ All collections cleared\n");
 

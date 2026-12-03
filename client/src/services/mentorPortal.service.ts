@@ -143,3 +143,56 @@ export const mentorPortalService = {
     await api.post("/mentor/notifications/read-all");
   },
 };
+
+// ── MEN-11: analytics ──
+export type MentorAnalytics = {
+  overall: {
+    studentsTaught: number;
+    enrollments: number;
+    completionRate: number | null;
+    averageQuizScore: number | null;
+    averageAttendanceRate: number | null;
+    mostPopularCourse: { title: string; enrolled: number } | null;
+    topPerformingCourse: { title: string; averageProgress: number } | null;
+  };
+  perCourse: Array<{
+    courseId: string;
+    title: string;
+    isPublished: boolean;
+    enrolled: number;
+    completed: number;
+    averageProgress: number | null;
+    averageQuizScore: number | null;
+    quizPassRate: number | null;
+  }>;
+  perSession: Array<{
+    sessionId: string;
+    topic: string;
+    date: string;
+    time: string;
+    capacity: number;
+    registered: number;
+    marked: number;
+    present: number;
+    attendanceRate: number | null;
+  }>;
+  enrollmentTrend: Array<{ month: string; enrollments: number }>;
+};
+
+export const mentorAnalyticsApi = {
+  get: async (): Promise<MentorAnalytics> => (await api.get<ApiEnvelope<MentorAnalytics>>("/mentor/analytics")).data.data,
+
+  /** Downloads every enrollment's progress and quiz results as CSV. */
+  exportCsv: async (): Promise<void> => {
+    const res = await api.get<Blob>("/mentor/analytics/export", { responseType: "blob" });
+    const name = /filename="([^"]+)"/.exec(String(res.headers["content-disposition"] ?? ""))?.[1] ?? "student-progress.csv";
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+};

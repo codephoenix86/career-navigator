@@ -47,6 +47,7 @@ const PATH_LABELS: Record<string, string> = {
   "/mentor/classes": "Classes",
   "/mentor/students": "Students",
   "/mentor/quizzes": "Quizzes",
+  "/mentor/analytics": "Analytics",
   "/mentor/progress": "Progress",
   "/mentor/messages": "Messages",
   "/mentor/settings": "Settings",

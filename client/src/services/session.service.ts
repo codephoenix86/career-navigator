@@ -49,6 +49,7 @@ export interface CreateSessionPayload {
   courseId?: string | null;
   description?: string;
   maxAttendees?: number;
+  duration?: number;
 }
 
 export interface UpdateSessionPayload {
@@ -59,8 +60,43 @@ export interface UpdateSessionPayload {
   category?: SessionCategory;
   description?: string;
   maxAttendees?: number;
+  duration?: number;
   isCompleted?: boolean;
 }
+
+export const SESSION_DURATIONS = [30, 45, 60, 90, 120, 180] as const;
+
+export type SessionParticipants = {
+  session: {
+    id: string;
+    topic: string;
+    date: string;
+    time: string;
+    duration: number;
+    status: LiveSession["status"];
+    capacity: number;
+    registered: number;
+    canMark: boolean;
+  };
+  summary: { marked: number; present: number; attendanceRate: number | null };
+  participants: Array<{
+    studentId: string;
+    name: string;
+    email: string;
+    college: string | null;
+    attended: boolean | null;
+    markedAt: string | null;
+  }>;
+};
+
+export const getSessionParticipants = async (id: string): Promise<SessionParticipants> =>
+  (await api.get<{ data: SessionParticipants }>(`/mentor/sessions/${id}/participants`)).data.data;
+
+export const markSessionAttendance = async (
+  id: string,
+  records: Array<{ studentId: string; attended: boolean }>,
+): Promise<SessionParticipants> =>
+  (await api.post<{ data: SessionParticipants }>(`/mentor/sessions/${id}/attendance`, { records })).data.data;
 
 export interface SessionsResponse {
   success: boolean;

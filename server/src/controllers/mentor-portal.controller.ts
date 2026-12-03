@@ -5,6 +5,8 @@ import { formatRelativeTime } from "../utils/time.utils.js";
 import { AppError } from "../services/auth.service.js";
 import { mentorPortalService } from "../services/mentor-portal.service.js";
 import { notificationService } from "../services/notification.service.js";
+import { sessionAttendanceService } from "../services/session-attendance.service.js";
+import { mentorAnalyticsService } from "../services/mentor-analytics.service.js";
 
 const fail = (res: Response, error: unknown, message: string) => {
   if (error instanceof AppError) {
@@ -135,5 +137,59 @@ export const listAtRiskStudents = async (req: Request, res: Response): Promise<v
     sendSuccess(res, 200, "OK", { students: data.students, rules: data.rules });
   } catch (error) {
     fail(res, error, "Failed to load at-risk students");
+  }
+};
+
+// ── MEN-10: session attendance ──
+const attendanceSchema = z.object({
+  records: z
+    .array(z.object({ studentId: z.string().regex(/^[a-f\d]{24}$/i), attended: z.boolean() }))
+    .min(1)
+    .max(1000),
+});
+
+const idParam = (req: Request) => {
+  const v = req.params["id"];
+  return (Array.isArray(v) ? v[0] : v) ?? "";
+};
+
+export const getSessionParticipants = async (req: Request, res: Response): Promise<void> => {
+  try {
+    sendSuccess(res, 200, "OK", await sessionAttendanceService.participants(req.user!.userId, idParam(req)));
+  } catch (error) {
+    fail(res, error, "Failed to load participants");
+  }
+};
+
+export const markSessionAttendance = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const parsed = attendanceSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid attendance", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    sendSuccess(res, 200, "Attendance saved", await sessionAttendanceService.mark(req.user!.userId, idParam(req), parsed.data.records));
+  } catch (error) {
+    fail(res, error, "Failed to save attendance");
+  }
+};
+
+// ── MEN-11: analytics ──
+export const getMentorAnalytics = async (req: Request, res: Response): Promise<void> => {
+  try {
+    sendSuccess(res, 200, "OK", await mentorAnalyticsService.overview(req.user!.userId));
+  } catch (error) {
+    fail(res, error, "Failed to load analytics");
+  }
+};
+
+export const exportMentorStudentsCsv = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const csv = await mentorAnalyticsService.exportCsv(req.user!.userId);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="student-progress-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.status(200).send(csv);
+  } catch (error) {
+    fail(res, error, "Failed to export students");
   }
 };

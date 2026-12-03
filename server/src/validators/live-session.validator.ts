@@ -38,6 +38,8 @@ export const createSessionSchema = z.object({
     .max(1000, "Max 1000 attendees")
     .optional()
     .default(100),
+
+  duration: z.number().int().min(15).max(480).optional().default(60),
 });
 
 // ── Update Session Schema ────────────────────────────
@@ -59,6 +61,8 @@ export const updateSessionSchema = z.object({
   description: z.string().max(2000).optional(),
 
   maxAttendees: z.number().int().min(1).max(1000).optional(),
+
+  duration: z.number().int().min(15).max(480).optional(),
 
   isCompleted: z.boolean().optional(),
 });

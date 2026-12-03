@@ -43,6 +43,10 @@ import {
   markAllMentorNotificationsRead,
   getMentorStudentProgress,
   listAtRiskStudents,
+  getSessionParticipants,
+  markSessionAttendance,
+  getMentorAnalytics,
+  exportMentorStudentsCsv,
 } from "../controllers/mentor-portal.controller.js";
 import { createQuizSchema, updateQuizSchema, gradeAttemptSchema } from "../validators/quiz.validator.js";
 import {
@@ -62,6 +66,8 @@ router.use(authenticate);
 router.use(authorize("mentor"));
 
 router.get("/dashboard", getMentorDashboard);
+router.get("/analytics", getMentorAnalytics);
+router.get("/analytics/export", exportMentorStudentsCsv);
 router.get("/students", listMentorStudents);
 router.get("/students/at-risk", listAtRiskStudents);
 router.get("/students/:studentId/progress", getMentorStudentProgress);
@@ -119,6 +125,8 @@ router.post(
 // session routes
 router.post("/sessions", validate(createSessionSchema), createSession);
 router.get("/sessions", getMentorSessions);
+router.get("/sessions/:id/participants", getSessionParticipants);
+router.post("/sessions/:id/attendance", markSessionAttendance);
 router.get("/sessions/:id", getSessionById);
 router.put("/sessions/:id", validate(updateSessionSchema), updateSession);
 router.patch("/sessions/:id/complete", completeSession);

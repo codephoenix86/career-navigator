@@ -9,6 +9,7 @@ import MentorTrainings from "./MentorTrainings";
 import MentorClasses from "./MentorClasses";
 import MentorStudents from "./MentorStudents";
 import MentorQuizzes from "./MentorQuizzes";
+import MentorAnalytics from "./MentorAnalytics";
 import MentorQuizBuilderPage from "./MentorQuizBuilderPage";
 import MentorQuizResultsPage from "./MentorQuizResultsPage";
 import MentorProgress from "./MentorProgress";
@@ -122,6 +123,19 @@ const MentorDashboard = () => {
             title="My students"
           >
             <MentorStudents />
+          </DashboardLayout>
+        }
+      />
+
+      <Route
+        path="/analytics"
+        element={
+          <DashboardLayout
+            sections={MENTOR_SIDEBAR_SECTIONS}
+            role="mentor"
+            title="Analytics"
+          >
+            <MentorAnalytics />
           </DashboardLayout>
         }
       />

@@ -35,6 +35,33 @@ interface PaginatedResult {
 
 class LiveSessionService {
   /**
+   * MEN-10: a mentor can't run two sessions at once. Times are interpreted the
+   * same way the model's pre-save hook builds scheduledAt.
+   */
+  private async assertNoConflict(mentorId: string, date: string, time: string, duration: number, excludeId?: string) {
+    const start = new Date(`${date}T${time}:00`);
+    if (Number.isNaN(start.getTime())) throw new AppError(400, "Invalid date or time");
+    const end = new Date(start.getTime() + duration * 60_000);
+    const others = await LiveSession.find({
+      mentorId,
+      status: { $in: ["scheduled", "live"] },
+      isCompleted: false,
+      ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+      // Sessions are at most 8h long, so only nearby ones can overlap.
+      scheduledAt: { $gte: new Date(start.getTime() - 480 * 60_000), $lt: end },
+    })
+      .select("topic date time duration scheduledAt")
+      .lean();
+    const clash = others.find((s) => {
+      const sStart = new Date(s.scheduledAt).getTime();
+      return sStart < end.getTime() && start.getTime() < sStart + (s.duration ?? 60) * 60_000;
+    });
+    if (clash) {
+      throw new AppError(409, `Overlaps with "${clash.topic}" on ${clash.date} at ${clash.time} (${clash.duration ?? 60} min)`);
+    }
+  }
+
+  /**
    * Schedule a new live session
    */
   async createSession(
@@ -55,6 +82,8 @@ class LiveSessionService {
         );
       }
     }
+
+    await this.assertNoConflict(mentorId, input.date, input.time, input.duration ?? 60);
 
     // 2. Generate session link based on type
     const sessionCode = this.generateSessionCode();
@@ -79,6 +108,7 @@ class LiveSessionService {
       link,
       accessCode,
       maxAttendees: input.maxAttendees ?? 100,
+      duration: input.duration ?? 60,
     });
 
     // 5. Notify relevant students
@@ -213,8 +243,16 @@ class LiveSessionService {
     if (input.time !== undefined) session.time = input.time;
     if (input.description !== undefined)
       session.description = input.description;
-    if (input.maxAttendees !== undefined)
+    if (input.maxAttendees !== undefined) {
+      if (input.maxAttendees < session.attendees.length) {
+        throw new AppError(400, `${session.attendees.length} students already joined — capacity can't go below that`);
+      }
       session.maxAttendees = input.maxAttendees;
+    }
+    if (input.duration !== undefined) session.duration = input.duration;
+    if (input.date !== undefined || input.time !== undefined || input.duration !== undefined) {
+      await this.assertNoConflict(mentorId, session.date, session.time, session.duration, session._id.toString());
+    }
 
     // Handle type change
     if (input.type !== undefined && input.type !== session.type) {

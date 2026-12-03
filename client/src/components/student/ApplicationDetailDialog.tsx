@@ -260,6 +260,35 @@ const ApplicationDetailDialog = ({
                 </section>
               )}
 
+              {app.status === "Interview" && app.interview && (
+                <div className="rounded-xl border border-chart-4/30 bg-chart-4/10 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-chart-4">Interview scheduled</p>
+                  <p className="mt-1 font-display text-base font-semibold text-foreground">
+                    {new Date(app.interview.scheduledAt).toLocaleString(undefined, {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "short",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {app.interview.durationMinutes} min · {app.interview.meetingLabel}
+                    {app.interview.location ? ` · ${app.interview.location}` : ""}
+                  </p>
+                  {app.interview.notesToCandidate && (
+                    <p className="mt-2 whitespace-pre-line text-sm text-foreground">{app.interview.notesToCandidate}</p>
+                  )}
+                  {app.interview.meetingUrl && (
+                    <Button asChild size="sm" className="mt-3">
+                      <a href={app.interview.meetingUrl} target="_blank" rel="noopener noreferrer">
+                        Join meeting <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                      </a>
+                    </Button>
+                  )}
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                 <p className="text-xs text-muted-foreground">Applied {formatDay(app.date)}</p>
                 <div className="flex flex-wrap gap-2">

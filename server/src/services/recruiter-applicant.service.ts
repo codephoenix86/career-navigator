@@ -2,6 +2,8 @@ import { Types } from "mongoose";
 import {
   Application,
   type ApplicationStatus,
+  type IInterviewDetails,
+  type MeetingType,
 } from "../models/application.model.js";
 import { Job } from "../models/job.model.js";
 import { User, type IParsedResume } from "../models/user.model.js";
@@ -14,6 +16,7 @@ import { notificationService } from "./notification.service.js";
 import { AppError } from "./auth.service.js";
 import { callAIWithFallback } from "./ai-client.service.js";
 import { computeCandidateBreakdown } from "../utils/match-score.utils.js";
+import { MEETING_LABEL, serializeInterview } from "../utils/interview.utils.js";
 
 const MATCH_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -293,6 +296,16 @@ type AppRow = {
   matchExplanation?: string | null;
   matchSource?: "ai" | "fallback" | null;
   matchCachedAt?: Date | null;
+  interviewDetails?: IInterviewDetails | null;
+};
+
+export type ScheduleInterviewInput = {
+  scheduledAt: Date;
+  durationMinutes: number;
+  meetingType: MeetingType;
+  meetingUrl?: string | null | undefined;
+  location?: string | null | undefined;
+  notesToCandidate?: string | null | undefined;
 };
 
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -482,7 +495,68 @@ class RecruiterApplicantService {
       matchSource: computed.matchSource,
       status,
       resumeUrl: st?.resumeUrl ?? null,
+      interview: status === "Interview" ? serializeInterview(a.interviewDetails) : null,
     };
+  }
+
+  /** Schedule (or reschedule) an interview: moves the application to Interview and alerts the student. */
+  async scheduleInterview(recruiterId: string, applicationId: string, input: ScheduleInterviewInput) {
+    if (!Types.ObjectId.isValid(applicationId)) throw new AppError(404, "Application not found");
+    const app = await Application.findById(applicationId).populate<{
+      jobId: { recruiterId: Types.ObjectId; title: string; company: string };
+    }>("jobId", "recruiterId title company");
+    if (!app) throw new AppError(404, "Application not found");
+    const job = app.jobId as unknown as { recruiterId: Types.ObjectId; title: string; company: string };
+    if (job.recruiterId?.toString() !== recruiterId) {
+      throw new AppError(403, "Not allowed to update this application");
+    }
+    if (app.status === "Withdrawn") throw new AppError(409, "The student has withdrawn this application");
+    if (app.status === "Rejected" || app.status === "Offer") {
+      throw new AppError(409, `Cannot schedule an interview for an application that is ${applicationStatusToRecruiter(app.status)}`);
+    }
+    if (input.scheduledAt.getTime() <= Date.now()) {
+      throw new AppError(400, "Interview time must be in the future");
+    }
+    const isVideo = input.meetingType === "google_meet" || input.meetingType === "zoom" || input.meetingType === "teams";
+    if (isVideo && !input.meetingUrl) throw new AppError(400, "Add the meeting link for a video interview");
+    if (input.meetingType === "in_person" && !input.location) throw new AppError(400, "Add the interview address");
+
+    const rescheduling = app.status === "Interview" && !!app.interviewDetails;
+    app.interviewDetails = {
+      scheduledAt: input.scheduledAt,
+      durationMinutes: input.durationMinutes,
+      meetingType: input.meetingType,
+      meetingUrl: isVideo ? (input.meetingUrl ?? null) : null,
+      location: input.meetingType === "in_person" ? (input.location ?? null) : input.meetingType === "phone" ? (input.location ?? null) : null,
+      notesToCandidate: input.notesToCandidate?.trim() || null,
+    };
+    const when = input.scheduledAt;
+    const note = `${rescheduling ? "Interview rescheduled" : "Interview scheduled"} for ${when.toISOString()}`;
+    if (app.status !== "Interview") {
+      app.status = "Interview";
+    }
+    app.timeline.push({ status: "Interview", changedAt: new Date(), note, actor: "recruiter" });
+    await app.save();
+
+    const whenText = when.toLocaleString("en-IN", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "Asia/Kolkata",
+    });
+    await notificationService.create({
+      userId: app.studentId,
+      title: rescheduling ? "Interview rescheduled" : "Interview scheduled",
+      message: `${job.company} ${rescheduling ? "moved" : "scheduled"} your interview for "${job.title}" to ${whenText} IST (${MEETING_LABEL[input.meetingType]}, ${input.durationMinutes} min).`,
+      type: "interview_scheduled",
+      priority: "high",
+      link: `/student/applications`,
+      senderId: recruiterId,
+    });
+
+    return { applicationId, status: "Interview" as const, interview: serializeInterview(app.interviewDetails) };
   }
 
   /** Full candidate profile for one of the recruiter's applications (drawer view). */

@@ -9,6 +9,7 @@ import { Job } from "../models/job.model.js";
 import { User } from "../models/user.model.js";
 import { computeMatchScore } from "../utils/match-score.utils.js";
 import { AppError } from "./auth.service.js";
+import { serializeInterview } from "../utils/interview.utils.js";
 import { notificationService } from "./notification.service.js";
 
 interface PopulatedJob {
@@ -133,6 +134,7 @@ class StudentApplicationService {
               updatedAt: a.updatedAt as Date,
             }),
             canWithdraw: WITHDRAWABLE_STATUSES.includes(a.status),
+            interview: a.status === "Interview" ? serializeInterview(a.interviewDetails) : null,
             recruiter: job.recruiterId ? contactById.get(job.recruiterId.toString()) ?? null : null,
           },
         ];

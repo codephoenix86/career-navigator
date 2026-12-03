@@ -86,6 +86,15 @@ export const applicantsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).optional().default(15),
 });
 
+export const scheduleInterviewSchema = z.object({
+  scheduledAt: z.string().datetime({ offset: true }).transform((v) => new Date(v)),
+  durationMinutes: z.coerce.number().int().min(10).max(240),
+  meetingType: z.enum(["google_meet", "zoom", "teams", "in_person", "phone"]),
+  meetingUrl: z.string().trim().url().max(1000).nullable().optional(),
+  location: z.string().trim().max(300).nullable().optional(),
+  notesToCandidate: z.string().trim().max(1000).nullable().optional(),
+});
+
 export const bulkApplicationStatusSchema = z.object({
   applicationIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).min(1).max(100),
   status: z.enum(["Pending", "Shortlisted", "Interview", "Accepted", "Rejected"]),

@@ -1,4 +1,5 @@
 import api from "@/lib/axios";
+import type { InterviewDetails } from "./studentProfile.service";
 
 interface ApiEnvelope<T> {
   success: boolean;
@@ -40,7 +41,17 @@ export interface RecruiterApplicantItem {
   verifiedSkills?: string[];
   appliedAt?: string | null;
   breakdown?: CandidateBreakdown;
+  interview?: InterviewDetails | null;
 }
+
+export type ScheduleInterviewPayload = {
+  scheduledAt: string;
+  durationMinutes: number;
+  meetingType: InterviewDetails["meetingType"];
+  meetingUrl?: string | null;
+  location?: string | null;
+  notesToCandidate?: string | null;
+};
 
 export type CandidateBreakdown = {
   overall: number;
@@ -129,6 +140,16 @@ export const applicationService = {
     const { data } = await api.get<ApiEnvelope<CandidateProfile>>(
       `/recruiter/applications/${applicationId}/candidate`,
     );
+    return data.data;
+  },
+
+  scheduleInterview: async (
+    applicationId: string,
+    payload: ScheduleInterviewPayload,
+  ): Promise<{ applicationId: string; status: "Interview"; interview: InterviewDetails }> => {
+    const { data } = await api.post<
+      ApiEnvelope<{ applicationId: string; status: "Interview"; interview: InterviewDetails }>
+    >(`/recruiter/applications/${applicationId}/schedule-interview`, payload);
     return data.data;
   },
 

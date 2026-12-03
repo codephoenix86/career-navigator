@@ -95,6 +95,7 @@ export interface StudentApplication {
   /** Every stage change, oldest first. */
   timeline: ApplicationTimelineEntry[];
   canWithdraw: boolean;
+  interview?: InterviewDetails | null;
   recruiter: { name: string; companyName: string | null; companyEmail: string | null } | null;
 }
 
@@ -273,3 +274,13 @@ export async function syncResumeToProfile({
   });
   return response.data.data;
 }
+
+export type InterviewDetails = {
+  scheduledAt: string;
+  durationMinutes: number;
+  meetingType: "google_meet" | "zoom" | "teams" | "in_person" | "phone";
+  meetingLabel: string;
+  meetingUrl: string | null;
+  location: string | null;
+  notesToCandidate: string | null;
+};

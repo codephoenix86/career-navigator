@@ -9,6 +9,7 @@ import {
 import {
   recruiterApplicantService,
   type ApplicantListFilters,
+  type ScheduleInterviewInput,
 } from "../services/recruiter-applicant.service.js";
 import { recruiterProfileService } from "../services/recruiter-profile.service.js";
 import { notificationService } from "../services/notification.service.js";
@@ -23,6 +24,7 @@ import {
   applicantsQuerySchema,
   listJobsQuerySchema,
   bulkApplicationStatusSchema,
+  scheduleInterviewSchema,
 } from "../validators/recruiter.validator.js";
 
 function routeParam(
@@ -253,6 +255,33 @@ export const getCandidate = async (req: Request, res: Response): Promise<void> =
     }
     console.error(error);
     sendError(res, 500, "Failed to load candidate");
+  }
+};
+
+export const scheduleInterview = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const applicationId = routeParam(req.params["applicationId"]);
+    if (!applicationId) {
+      sendError(res, 400, "Application ID required");
+      return;
+    }
+    const parsed = scheduleInterviewSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, "Invalid interview details", parsed.error.flatten().fieldErrors);
+      return;
+    }
+    const input = Object.fromEntries(
+      Object.entries(parsed.data).filter(([, v]) => v !== undefined),
+    ) as ScheduleInterviewInput;
+    const data = await recruiterApplicantService.scheduleInterview(req.user!.userId, applicationId, input);
+    sendSuccess(res, 200, "Interview scheduled", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error(error);
+    sendError(res, 500, "Failed to schedule interview");
   }
 };
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import ScheduleInterviewDialog from "./ScheduleInterviewDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import SkillTag from "@/components/SkillTag";
@@ -14,7 +15,7 @@ import { toast } from "@/components/ui/use-toast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { resolveFileUrl } from "@/lib/url";
-import { Mail, BriefcaseBusiness, GraduationCap, BadgeCheck } from "lucide-react";
+import { Mail, BriefcaseBusiness, GraduationCap, BadgeCheck, CalendarClock, Video } from "lucide-react";
 import { getApiErrorMessage } from "@/lib/api-error";
 
 interface ApplicantCardProps {
@@ -51,9 +52,18 @@ const ApplicantCard = ({ applicant, selected = false, onSelectChange, onOpenProf
   const [status, setStatus] = useState(applicant.status);
   const [isSaving, setIsSaving] = useState(false);
 
+  const [interview, setInterview] = useState(applicant.interview ?? null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+
   useEffect(() => setStatus(applicant.status), [applicant.status]);
+  useEffect(() => setInterview(applicant.interview ?? null), [applicant.interview]);
 
   const onStatusChange = async (nextStatus: string): Promise<void> => {
+    // Moving to Interview goes through the scheduler so the student gets a time and link.
+    if (nextStatus === "Interview") {
+      setScheduleOpen(true);
+      return;
+    }
     const prev = status;
     setStatus(nextStatus as RecruiterApplicantItem["status"]);
     setIsSaving(true);
@@ -158,6 +168,46 @@ const ApplicantCard = ({ applicant, selected = false, onSelectChange, onOpenProf
                 </span>
               </p>
             )}
+            {status === "Interview" && interview && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-chart-4/30 bg-chart-4/10 px-3 py-2 text-sm">
+                <CalendarClock className="h-4 w-4 text-chart-4" />
+                <span className="font-medium text-foreground">
+                  Interview{" "}
+                  {new Date(interview.scheduledAt).toLocaleString(undefined, {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </span>
+                <span className="text-muted-foreground">
+                  · {interview.durationMinutes} min · {interview.meetingLabel}
+                </span>
+                {interview.meetingUrl && (
+                  <a
+                    href={interview.meetingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                  >
+                    <Video className="h-3.5 w-3.5" /> Join
+                  </a>
+                )}
+                <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={() => setScheduleOpen(true)}>
+                  Reschedule
+                </button>
+              </div>
+            )}
+            {status === "Interview" && !interview && (
+              <button
+                type="button"
+                onClick={() => setScheduleOpen(true)}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-chart-4/40 px-3 py-1.5 text-sm font-medium text-chart-4 hover:bg-chart-4/10"
+              >
+                <CalendarClock className="h-4 w-4" /> Schedule the interview
+              </button>
+            )}
             {(applicant.verifiedSkills?.length ?? 0) > 0 && (
               <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 <BadgeCheck className="h-3.5 w-3.5" />
@@ -213,6 +263,18 @@ const ApplicantCard = ({ applicant, selected = false, onSelectChange, onOpenProf
           </Button>
         </div>
       </div>
+      <ScheduleInterviewDialog
+        open={scheduleOpen}
+        onOpenChange={setScheduleOpen}
+        applicationId={applicant.applicationId}
+        candidateName={applicant.name}
+        existing={interview}
+        onScheduled={(iv) => {
+          setStatus("Interview");
+          setInterview(iv);
+          onStatusChanged?.();
+        }}
+      />
     </div>
   );
 };

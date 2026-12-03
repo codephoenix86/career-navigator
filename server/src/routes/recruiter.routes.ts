@@ -10,6 +10,7 @@ import {
   closeJob,
   deleteJob,
   getCandidate,
+  scheduleInterview,
   bulkPatchApplications,
   listApplicants,
   patchApplication,
@@ -37,6 +38,7 @@ router.delete("/jobs/:jobId", deleteJob);
 router.get("/applicants", listApplicants);
 router.patch("/applications/bulk-status", bulkPatchApplications);
 router.get("/applications/:applicationId/candidate", getCandidate);
+router.post("/applications/:applicationId/schedule-interview", scheduleInterview);
 router.patch("/applications/:applicationId", patchApplication);
 
 router.get("/profile", getProfile);

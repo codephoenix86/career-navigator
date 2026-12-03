@@ -228,10 +228,11 @@ class InterviewQuestionResponse(BaseModel):
 
 
 class InterviewEvaluateRequest(BaseModel):
-    question: str
-    student_response: str
+    question: str = Field(..., min_length=1)
+    student_response: str = Field(..., min_length=1)
     expected_topics: list[str] = Field(default_factory=list)
-    job_context: str = ""
+    job_context: str = Field(default="")
+    session_id: str | None = Field(default=None)
 
 
 class InterviewEvaluateResponse(BaseModel):

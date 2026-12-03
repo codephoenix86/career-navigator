@@ -13,6 +13,7 @@ export interface LiveSession {
   scheduledAt: string;
   duration: number;
   type: "free_demo" | "paid_class";
+  category?: SessionCategory;
   link: string | null;
   accessCode: string | null;
   maxAttendees: number;
@@ -30,11 +31,21 @@ export interface LiveSession {
   updatedAt: string;
 }
 
+export type SessionCategory = "lecture" | "workshop" | "demo" | "qa";
+
+export const SESSION_CATEGORY_LABELS: Record<SessionCategory, string> = {
+  lecture: "Lecture",
+  workshop: "Workshop",
+  demo: "Demo",
+  qa: "Q&A",
+};
+
 export interface CreateSessionPayload {
   topic: string;
   date: string;
   time: string;
   type: "free_demo" | "paid_class";
+  category?: SessionCategory;
   courseId?: string | null;
   description?: string;
   maxAttendees?: number;
@@ -45,6 +56,7 @@ export interface UpdateSessionPayload {
   date?: string;
   time?: string;
   type?: "free_demo" | "paid_class";
+  category?: SessionCategory;
   description?: string;
   maxAttendees?: number;
   isCompleted?: boolean;

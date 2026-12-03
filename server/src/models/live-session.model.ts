@@ -1,6 +1,9 @@
 import { Schema, model, type Types, type Document } from "mongoose";
 
 // ── Interface ────────────────────────────────────────
+export const SESSION_CATEGORIES = ["lecture", "workshop", "demo", "qa"] as const;
+export type SessionCategory = (typeof SESSION_CATEGORIES)[number];
+
 export interface ILiveSession {
   _id: Types.ObjectId;
   mentorId: Types.ObjectId;
@@ -16,6 +19,8 @@ export interface ILiveSession {
 
   // Session Type & Access
   type: "free_demo" | "paid_class";
+  /** What kind of training this is (MEN-02). */
+  category: SessionCategory;
   link: string | null; // Generated meeting link
   accessCode: string | null; // For paid classes only
 
@@ -112,6 +117,11 @@ const liveSessionSchema = new Schema<ILiveSession, any, ILiveSessionMethods>(
         message: "Type must be free_demo or paid_class",
       },
       required: [true, "Session type is required"],
+    },
+    category: {
+      type: String,
+      enum: SESSION_CATEGORIES,
+      default: "lecture",
     },
     link: {
       type: String,

@@ -30,12 +30,29 @@ import {
   uploadMentorModuleContent,
   listMentorCourseStudents,
 } from "../controllers/mentor-course.controller.js";
+import {
+  getMentorDashboard,
+  listMentorStudents,
+  sendMentorNote,
+  listMentorSentNotes,
+  listMentorNotifications,
+  markMentorNotificationRead,
+  markAllMentorNotificationsRead,
+} from "../controllers/mentor-portal.controller.js";
 
 const router = Router();
 
 // All mentor routes require authentication + mentor role
 router.use(authenticate);
 router.use(authorize("mentor"));
+
+router.get("/dashboard", getMentorDashboard);
+router.get("/students", listMentorStudents);
+router.get("/notes", listMentorSentNotes);
+router.post("/notes", sendMentorNote);
+router.get("/notifications", listMentorNotifications);
+router.post("/notifications/read-all", markAllMentorNotificationsRead);
+router.patch("/notifications/:id/read", markMentorNotificationRead);
 
 // course routes (specific paths before generic :courseId)
 router.get("/courses", listMentorCourses);

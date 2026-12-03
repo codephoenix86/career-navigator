@@ -1,0 +1,110 @@
+import api from "@/lib/axios";
+
+interface ApiEnvelope<T> {
+  success: boolean;
+  message: string;
+  data: T;
+}
+
+export type MentorDashboard = {
+  profileCompletion: number;
+  courses: { total: number; published: number };
+  students: { total: number; enrollments: number; newLast7: number; newPrev7: number };
+  completion: { average: number; completedEnrollments: number; atRisk: number };
+  sessions: { total: number; upcoming: number; completed: number; totalAttendees: number };
+  topStudents: Array<{ id: string; name: string; avatar: string | null; progress: number; courses: number }>;
+};
+
+export type MentorStudentRow = {
+  enrollmentId: string;
+  studentId: string;
+  name: string;
+  email: string;
+  avatar: string | null;
+  college: string | null;
+  branch: string | null;
+  courseId: string;
+  courseTitle: string;
+  progress: number;
+  completedModules: number;
+  totalModules: number;
+  status: "active" | "completed" | "dropped";
+  enrolledAt: string;
+  lastActiveAt: string | null;
+  atRisk: boolean;
+  riskReasons: string[];
+};
+
+export type MentorStudentsResponse = {
+  students: MentorStudentRow[];
+  summary: { enrollments: number; uniqueStudents: number; atRisk: number; averageProgress: number };
+  courses: Array<{ id: string; title: string }>;
+  rules: { inactiveDays: number; slowStartDays: number; slowStartProgress: number };
+};
+
+export type MentorNote = {
+  id: string;
+  studentId: string;
+  studentName: string;
+  title: string;
+  message: string;
+  read: boolean;
+  sentAt: string;
+};
+
+export type MentorNotification = {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  read: boolean;
+  link: string | null;
+  time: string;
+  createdAt: string;
+};
+
+export const mentorPortalService = {
+  getDashboard: async (): Promise<MentorDashboard> => {
+    const { data } = await api.get<ApiEnvelope<MentorDashboard>>("/mentor/dashboard");
+    return data.data;
+  },
+
+  listStudents: async (params: { courseId?: string; atRisk?: boolean; q?: string } = {}) => {
+    const { data } = await api.get<ApiEnvelope<MentorStudentsResponse>>("/mentor/students", {
+      params: {
+        ...(params.courseId ? { courseId: params.courseId } : {}),
+        ...(params.atRisk ? { atRisk: "true" } : {}),
+        ...(params.q ? { q: params.q } : {}),
+      },
+    });
+    return data.data;
+  },
+
+  listNotes: async (): Promise<MentorNote[]> => {
+    const { data } = await api.get<ApiEnvelope<{ notes: MentorNote[] }>>("/mentor/notes");
+    return data.data.notes;
+  },
+
+  sendNote: async (payload: { studentId: string; message: string; title?: string }) => {
+    const { data } = await api.post<ApiEnvelope<{ id: string; studentName: string; sentAt: string }>>(
+      "/mentor/notes",
+      payload,
+    );
+    return data.data;
+  },
+
+  listNotifications: async (params: { page?: number; limit?: number } = {}) => {
+    const { data } = await api.get<
+      ApiEnvelope<{ notifications: MentorNotification[]; total: number; unreadCount: number; page: number; totalPages: number }>
+    >("/mentor/notifications", { params });
+    return data.data;
+  },
+
+  markNotificationRead: async (id: string) => {
+    await api.patch(`/mentor/notifications/${id}/read`);
+  },
+
+  markAllNotificationsRead: async () => {
+    await api.post("/mentor/notifications/read-all");
+  },
+};

@@ -75,6 +75,7 @@ class LiveSessionService {
       date: input.date,
       time: input.time,
       type: input.type,
+      category: input.category ?? "lecture",
       link,
       accessCode,
       maxAttendees: input.maxAttendees ?? 100,
@@ -207,6 +208,7 @@ class LiveSessionService {
 
     // Update fields
     if (input.topic !== undefined) session.topic = input.topic;
+    if (input.category !== undefined) session.category = input.category;
     if (input.date !== undefined) session.date = input.date;
     if (input.time !== undefined) session.time = input.time;
     if (input.description !== undefined)

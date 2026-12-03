@@ -17,6 +17,8 @@ export const createSessionSchema = z.object({
     .enum(["free_demo", "paid_class"])
     .describe("Session type is required"),
 
+  category: z.enum(["lecture", "workshop", "demo", "qa"]).optional().default("lecture"),
+
   courseId: z
     .string()
     .optional()
@@ -52,6 +54,7 @@ export const updateSessionSchema = z.object({
   time: z.string().trim().min(1, "Time is required").optional(),
 
   type: z.enum(["free_demo", "paid_class"]).optional(),
+  category: z.enum(["lecture", "workshop", "demo", "qa"]).optional(),
 
   description: z.string().max(2000).optional(),
 

@@ -49,6 +49,13 @@ export const addCourseModuleSchema = z.object({
   duration: z.string().trim().max(80).optional().default(""),
   isFree: z.boolean().optional().default(false),
   order: z.number().int().min(0).optional(),
+  body: z.string().max(20000).optional().default(""),
+  isRequired: z.boolean().optional().default(true),
+  contentUrl: z.string().trim().url().max(2000).nullable().optional(),
+});
+
+export const reorderCourseModulesSchema = z.object({
+  moduleIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).min(1).max(200),
 });
 
 export const updateCourseModuleSchema = z
@@ -60,6 +67,8 @@ export const updateCourseModuleSchema = z
     isFree: z.boolean().optional(),
     order: z.number().int().min(0).optional(),
     contentUrl: z.union([z.string().max(2000), z.null()]).optional(),
+    body: z.string().max(20000).optional(),
+    isRequired: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field is required",

@@ -119,7 +119,17 @@ const CourseModuleViewer = ({
               <div className="whitespace-pre-line text-sm leading-relaxed text-foreground">{module.description}</div>
             )}
 
-            {!url && !module.description && (
+            {module.body && (
+              <article className="whitespace-pre-line rounded-lg border border-border bg-muted/20 p-4 text-sm leading-relaxed text-foreground">
+                {module.body}
+              </article>
+            )}
+
+            {module.isRequired === false && (
+              <p className="text-xs text-muted-foreground">Optional lesson: it doesn't count toward course completion.</p>
+            )}
+
+            {!url && !module.description && !module.body && (
               <p className="text-sm text-muted-foreground">The instructor hasn't added content for this lesson yet.</p>
             )}
           </>

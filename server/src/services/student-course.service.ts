@@ -12,7 +12,7 @@ export interface CatalogListQuery {
   limit: number;
 }
 
-type ModuleLike = { _id?: Types.ObjectId; order: number };
+type ModuleLike = { _id?: Types.ObjectId; order: number; isRequired?: boolean };
 
 /**
  * Progress is measured against the course's *current* modules, so modules a
@@ -23,15 +23,20 @@ function progressFor(
   moduleProgress: Array<{ moduleId: Types.ObjectId; completed: boolean }>,
 ) {
   const ids = new Set(modules.flatMap((m) => (m._id ? [m._id.toString()] : [])));
+  // Optional modules can be ticked off but don't count toward completion.
+  const requiredIds = new Set(
+    modules.flatMap((m) => (m._id && (m.isRequired ?? true) ? [m._id.toString()] : [])),
+  );
   const completedIds = moduleProgress
     .filter((mp) => mp.completed && ids.has(mp.moduleId.toString()))
     .map((mp) => mp.moduleId.toString());
-  const total = ids.size;
+  const completedRequired = completedIds.filter((id) => requiredIds.has(id)).length;
+  const total = requiredIds.size;
   return {
     completedIds,
-    completedModules: completedIds.length,
+    completedModules: completedRequired,
     totalModules: total,
-    progress: total === 0 ? 0 : Math.round((completedIds.length / total) * 100),
+    progress: total === 0 ? 0 : Math.round((completedRequired / total) * 100),
   };
 }
 
@@ -160,6 +165,8 @@ class StudentCourseService {
             duration: m.duration,
             contentType: m.contentType,
             contentUrl: unlocked ? m.contentUrl : null,
+            body: unlocked ? ((m as { body?: string }).body ?? "") : "",
+            isRequired: (m as { isRequired?: boolean }).isRequired ?? true,
             locked: !unlocked,
             completed: id ? progress?.completedIds.includes(id) ?? false : false,
             isFree: m.isFree,

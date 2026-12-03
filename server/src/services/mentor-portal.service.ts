@@ -145,8 +145,15 @@ class MentorPortalService {
     let rows = enrollments.map((e) => {
       const course = courseById.get(e.courseId.toString());
       const st = studentById.get(e.studentId.toString());
-      const totalModules = course?.modules?.length ?? 0;
-      const completedModules = (e.moduleProgress ?? []).filter((m) => m.completed).length;
+      const required = new Set(
+        (course?.modules ?? [])
+          .filter((m) => (m as { isRequired?: boolean }).isRequired ?? true)
+          .map((m) => String((m as { _id?: unknown })._id)),
+      );
+      const totalModules = required.size;
+      const completedModules = (e.moduleProgress ?? []).filter(
+        (m) => m.completed && required.has(m.moduleId.toString()),
+      ).length;
       const reasons = riskReasons(e, now);
       return {
         enrollmentId: e._id.toString(),

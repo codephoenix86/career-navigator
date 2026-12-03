@@ -11,6 +11,7 @@ import {
   updateMentorCourseSchema,
   addCourseModuleSchema,
   updateCourseModuleSchema,
+  reorderCourseModulesSchema,
 } from "../validators/mentor-course.validator.js";
 import {
   createSession,
@@ -29,6 +30,8 @@ import {
   updateMentorCourseModule,
   uploadMentorModuleContent,
   listMentorCourseStudents,
+  deleteMentorCourseModule,
+  reorderMentorCourseModules,
 } from "../controllers/mentor-course.controller.js";
 import {
   getMentorDashboard,
@@ -73,6 +76,12 @@ router.post(
   validate(addCourseModuleSchema),
   addMentorCourseModule,
 );
+router.patch(
+  "/courses/:courseId/modules/reorder",
+  validate(reorderCourseModulesSchema),
+  reorderMentorCourseModules,
+);
+router.delete("/courses/:courseId/modules/:moduleId", deleteMentorCourseModule);
 router.patch(
   "/courses/:courseId/modules/:moduleId",
   validate(updateCourseModuleSchema),

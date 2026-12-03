@@ -30,6 +30,11 @@ import {
   unenrollCatalogCourse,
   listMyEnrollments,
 } from "../controllers/student-course.controller.js";
+import {
+  startInterview,
+  respondInterview,
+  evaluateInterview,
+} from "../controllers/student-interview.controller.js";
 
 const router = Router();
 
@@ -62,6 +67,10 @@ router.get("/content/quiz", getQuiz);
 router.get("/content/roadmap", getRoadmap);
 router.patch("/content/roadmap/tasks/:taskId", patchRoadmapTask);
 router.get("/content/courses", getCourses);
+
+router.post("/interview/start", startInterview);
+router.post("/interview/respond", respondInterview);
+router.post("/interview/evaluate", evaluateInterview);
 
 router.get("/notifications", listNotifications);
 router.patch("/notifications/:id/read", markNotificationRead);

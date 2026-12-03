@@ -18,6 +18,7 @@ import DashboardMentors from "./DashboardMentors";
 import CourseCatalog from "./CourseCatalog";
 import CourseDetail from "./CourseDetail";
 import MyEnrollments from "./MyEnrollments";
+import MockInterview from "./MockInterview";
 
 const StudentDashboard = () => {
   return (
@@ -161,6 +162,19 @@ const StudentDashboard = () => {
             title="My courses"
           >
             <MyEnrollments />
+          </DashboardLayout>
+        }
+      />
+
+      <Route
+        path="/interview"
+        element={
+          <DashboardLayout
+            sections={STUDENT_SIDEBAR_SECTIONS}
+            role="student"
+            title="Mock Interview"
+          >
+            <MockInterview />
           </DashboardLayout>
         }
       />

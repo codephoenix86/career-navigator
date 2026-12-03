@@ -1,12 +1,18 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from api.middleware.auth import verify_internal_api_key
+from api.middleware.rate_limit import limiter
 from api.models.schemas import (
+    AssessmentGenerateRequest,
+    AssessmentGenerateResponse,
     ResumeParseRequest,
     ResumeParseResponse,
     SkillExtractRequest,
     SkillExtractResponse,
 )
+from api.services.assessment_generator import generate_assessment_mcqs
 from api.services.resume_parser import ResumeParseError, extract_resume_text
 from api.services.skill_extractor import (
     extract_skills_from_text,
@@ -45,3 +51,12 @@ async def extract_skills_endpoint(
 ) -> SkillExtractResponse:
     skills = await extract_skills_from_text(payload.text)
     return SkillExtractResponse(skills=skills)
+
+
+@router.post("/generate-assessment", response_model=AssessmentGenerateResponse)
+@limiter.limit("10/minute")
+async def generate_assessment_endpoint(
+    request: Request,
+    payload: AssessmentGenerateRequest,
+) -> AssessmentGenerateResponse:
+    return await asyncio.to_thread(generate_assessment_mcqs, payload)

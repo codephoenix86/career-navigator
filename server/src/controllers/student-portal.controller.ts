@@ -22,6 +22,7 @@ import {
   requestAssessmentBodySchema,
 } from "../validators/student.validator.js";
 import { formatRelativeTime } from "../utils/time.utils.js";
+import { getStudentCourseRecommendations } from "../services/student-recommendation.service.js";
 
 function routeParam(value: string | string[] | undefined): string | undefined {
   if (value == null) return undefined;
@@ -681,6 +682,7 @@ export const markAllNotificationsRead = async (
   }
 };
 
+<<<<<<< HEAD
 // ── Skill assessments (STU-13/14) ─────────────────────
 
 function sendAppError(res: Response, error: unknown, fallback: string): void {
@@ -757,5 +759,26 @@ export const requestAssessment = async (req: Request, res: Response): Promise<vo
     sendSuccess(res, data.alreadyRequested ? 200 : 201, "Request recorded", data);
   } catch (error) {
     sendAppError(res, error, "Failed to record request");
+=======
+export const getRecommendations = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const jobId =
+      typeof req.query["jobId"] === "string" ? req.query["jobId"] : undefined;
+    const data = await getStudentCourseRecommendations(req.user!.userId, {
+      ...(jobId !== undefined ? { jobId } : {}),
+      topK: 4,
+    });
+    sendSuccess(res, 200, "OK", data);
+  } catch (error) {
+    if (error instanceof AppError) {
+      sendError(res, error.statusCode, error.message);
+      return;
+    }
+    console.error("Failed to fetch recommendations:", error);
+    sendError(res, 500, "Failed to load course recommendations");
+>>>>>>> ai-integration
   }
 };

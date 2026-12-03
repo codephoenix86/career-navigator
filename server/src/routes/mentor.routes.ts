@@ -30,6 +30,8 @@ import {
   uploadMentorModuleContent,
   listMentorCourseStudents,
 } from "../controllers/mentor-course.controller.js";
+import { aiGenerateAssessmentQuestions } from "../controllers/mentor-portal.controller.js";
+import { aiEndpointLimiter } from "../middleware/ai-rate-limit.middleware.js";
 
 const router = Router();
 
@@ -39,11 +41,7 @@ router.use(authorize("mentor"));
 
 // course routes (specific paths before generic :courseId)
 router.get("/courses", listMentorCourses);
-router.post(
-  "/courses",
-  validate(createMentorCourseSchema),
-  createMentorCourse,
-);
+router.post("/courses", validate(createMentorCourseSchema), createMentorCourse);
 router.get("/courses/:courseId/students", listMentorCourseStudents);
 router.get("/courses/:courseId", getMentorCourse);
 router.patch(
@@ -74,5 +72,11 @@ router.get("/sessions/:id", getSessionById);
 router.put("/sessions/:id", validate(updateSessionSchema), updateSession);
 router.patch("/sessions/:id/complete", completeSession);
 router.delete("/sessions/:id", deleteSession);
+
+router.post(
+  "/assessments/ai-generate",
+  aiEndpointLimiter,
+  aiGenerateAssessmentQuestions,
+);
 
 export default router;

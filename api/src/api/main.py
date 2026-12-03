@@ -2,11 +2,17 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from api.config import get_settings
 from api.middleware.auth import verify_internal_api_key
+from api.middleware.rate_limit import limiter
 from api.routers.analysis import router as analysis_router
+from api.routers.interview import router as interview_router
 from api.routers.matching import router as matching_router
+from api.routers.recommendations import router as recommendations_router
 from api.routers.skills import router as skills_router
 from api.services.vector_store import init_collections
 
@@ -27,6 +33,10 @@ app = FastAPI(
     redoc_url=None,
 )
 
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -38,6 +48,8 @@ app.add_middleware(
 app.include_router(skills_router)
 app.include_router(analysis_router)
 app.include_router(matching_router)
+app.include_router(recommendations_router)
+app.include_router(interview_router)
 
 
 @app.get("/health", tags=["System"])

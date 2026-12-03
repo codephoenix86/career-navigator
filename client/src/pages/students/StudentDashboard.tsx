@@ -19,7 +19,12 @@ import DashboardMentors from "./DashboardMentors";
 import CourseCatalog from "./CourseCatalog";
 import CourseDetail from "./CourseDetail";
 import MyEnrollments from "./MyEnrollments";
+<<<<<<< HEAD
 import NotificationsPage from "./NotificationsPage";
+=======
+import MockInterview from "./MockInterview";
+import InterviewHistory from "./InterviewHistory";
+>>>>>>> ai-integration
 
 const StudentDashboard = () => {
   return (
@@ -176,6 +181,32 @@ const StudentDashboard = () => {
             title="My courses"
           >
             <MyEnrollments />
+          </DashboardLayout>
+        }
+      />
+
+      <Route
+        path="/interview"
+        element={
+          <DashboardLayout
+            sections={STUDENT_SIDEBAR_SECTIONS}
+            role="student"
+            title="Mock Interview"
+          >
+            <MockInterview />
+          </DashboardLayout>
+        }
+      />
+
+      <Route
+        path="/interview/history"
+        element={
+          <DashboardLayout
+            sections={STUDENT_SIDEBAR_SECTIONS}
+            role="student"
+            title="Interview History"
+          >
+            <InterviewHistory />
           </DashboardLayout>
         }
       />

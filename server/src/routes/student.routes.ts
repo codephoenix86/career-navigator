@@ -29,6 +29,7 @@ import {
   listNotifications,
   markNotificationRead,
   markAllNotificationsRead,
+  getRecommendations,
 } from "../controllers/student-portal.controller.js";
 import {
   listCatalogCourses,
@@ -38,6 +39,13 @@ import {
   listMyEnrollments,
   setModuleCompletion,
 } from "../controllers/student-course.controller.js";
+import {
+  startInterview,
+  respondInterview,
+  evaluateInterview,
+  getInterviewHistory,
+} from "../controllers/student-interview.controller.js";
+import { aiEndpointLimiter } from "../middleware/ai-rate-limit.middleware.js";
 
 const router = Router();
 
@@ -55,9 +63,13 @@ router.get("/dashboard", getDashboard);
 router.get("/skill-gap", getSkillGap);
 
 router.get("/jobs/recommended", listRecommended);
+<<<<<<< HEAD
 router.get("/jobs/saved", listSavedJobs);
 router.post("/jobs/:jobId/save", saveJob);
 router.delete("/jobs/:jobId/save", unsaveJob);
+=======
+router.get("/recommendations", aiEndpointLimiter, getRecommendations);
+>>>>>>> ai-integration
 router.get("/jobs", listJobs);
 router.get("/jobs/:jobId/match-score", getMatchScore);
 router.get("/jobs/:jobId", getJob);
@@ -68,11 +80,7 @@ router.post("/applications/:applicationId/withdraw", withdrawApplication);
 
 router.get("/profile", getStudentProfile);
 router.patch("/profile", patchStudentProfile);
-router.post(
-  "/resume",
-  resumeUpload.single("resume"),
-  postResumeUpload,
-);
+router.post("/resume", resumeUpload.single("resume"), postResumeUpload);
 router.post("/resume/parse", postParseResume);
 
 router.get("/assessments/topics", listAssessmentTopics);
@@ -83,6 +91,11 @@ router.post("/assessments/:attemptId/submit", submitAssessment);
 router.get("/content/roadmap", getRoadmap);
 router.patch("/content/roadmap/tasks/:taskId", patchRoadmapTask);
 router.get("/content/courses", getCourses);
+
+router.post("/interview/start", startInterview);
+router.post("/interview/respond", respondInterview);
+router.post("/interview/evaluate", evaluateInterview);
+router.get("/interview/history", getInterviewHistory);
 
 router.get("/notifications", listNotifications);
 router.patch("/notifications/:id/read", markNotificationRead);

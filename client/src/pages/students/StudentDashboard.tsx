@@ -18,6 +18,7 @@ import DashboardRecruiters from "./DashboardRecruiters";
 import DashboardMentors from "./DashboardMentors";
 import CourseCatalog from "./CourseCatalog";
 import CourseDetail from "./CourseDetail";
+import QuizTake from "./QuizTake";
 import MyEnrollments from "./MyEnrollments";
 import NotificationsPage from "./NotificationsPage";
 
@@ -163,6 +164,19 @@ const StudentDashboard = () => {
             title="Course"
           >
             <CourseDetail />
+          </DashboardLayout>
+        }
+      />
+
+      <Route
+        path="/courses/:courseId/quizzes/:quizId"
+        element={
+          <DashboardLayout
+            sections={STUDENT_SIDEBAR_SECTIONS}
+            role="student"
+            title="Quiz"
+          >
+            <QuizTake />
           </DashboardLayout>
         }
       />

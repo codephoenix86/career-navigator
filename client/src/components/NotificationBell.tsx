@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, CheckCheck } from "lucide-react";
 import { notificationsService } from "@/services/notifications.service";
+import { mentorPortalService } from "@/services/mentorPortal.service";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +17,7 @@ const NotificationBell = () => {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const role = user?.role;
-  const supported = isAuthenticated && (role === "student" || role === "recruiter");
+  const supported = isAuthenticated && (role === "student" || role === "recruiter" || role === "mentor");
 
   // Loads on mount (not only when opened) so the unread badge is accurate.
   const { data, isLoading } = useQuery({
@@ -31,6 +32,19 @@ const NotificationBell = () => {
           items: page.items.map((n) => ({ id: n.id, message: n.message, time: n.time, read: n.read, link: n.link })),
         };
       }
+      if (role === "mentor") {
+        const res = await mentorPortalService.listNotifications({ limit: 8 });
+        return {
+          unreadCount: res.unreadCount,
+          items: res.notifications.map((n) => ({
+            id: n.id,
+            message: `${n.title}: ${n.message}`,
+            time: n.time,
+            read: n.read,
+            link: null,
+          })),
+        };
+      }
       const res = await notificationsService.listRecruiter({ limit: 8 });
       return { unreadCount: res.unreadCount, items: res.items.map((n) => ({ ...n, link: null })) };
     },
@@ -38,11 +52,13 @@ const NotificationBell = () => {
 
   const items = data?.items ?? [];
   const unread = data?.unreadCount ?? 0;
-  const viewAllTo = role === "recruiter" ? "/recruiter/notifications" : "/student/notifications";
+  const viewAllTo =
+    role === "recruiter" ? "/recruiter/notifications" : role === "mentor" ? "/mentor/messages" : "/student/notifications";
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: BELL_KEY });
     void queryClient.invalidateQueries({ queryKey: ["student", "notifications"] });
+    void queryClient.invalidateQueries({ queryKey: ["mentor", "notifications"] });
   };
 
   const openItem = async (n: BellItem) => {
@@ -50,6 +66,7 @@ const NotificationBell = () => {
     if (!n.read) {
       try {
         if (role === "student") await notificationsService.markStudentRead(n.id);
+        else if (role === "mentor") await mentorPortalService.markNotificationRead(n.id);
         else await notificationsService.markRecruiterRead(n.id);
       } finally {
         refresh();
@@ -59,8 +76,9 @@ const NotificationBell = () => {
   };
 
   const markAll = async () => {
-    if (role !== "student") return;
-    await notificationsService.markAllStudentRead();
+    if (role === "mentor") await mentorPortalService.markAllNotificationsRead();
+    else if (role === "student") await notificationsService.markAllStudentRead();
+    else return;
     refresh();
   };
 
@@ -89,7 +107,7 @@ const NotificationBell = () => {
               <h3 className="text-sm font-semibold text-foreground">
                 Notifications{unread > 0 ? ` · ${unread} unread` : ""}
               </h3>
-              {role === "student" && unread > 0 && (
+              {(role === "student" || role === "mentor") && unread > 0 && (
                 <button
                   type="button"
                   onClick={() => void markAll()}

@@ -13,8 +13,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Loader2, Plus, Video, Globe } from "lucide-react";
-import { createSession } from "@/services/session.service";
-import type { SessionResponse } from "@/services/session.service";
+import { createSession, SESSION_DURATIONS } from "@/services/session.service";
+import type { SessionResponse, SessionCategory } from "@/services/session.service";
+import { SESSION_CATEGORY_LABELS } from "@/services/session.service";
 import { useToast } from "@/hooks/use-toast";
 import type { AxiosError } from "axios";
 
@@ -34,16 +35,20 @@ const ScheduleSessionDialog = ({
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [type, setType] = useState<"free_demo" | "paid_class">("free_demo");
+  const [category, setCategory] = useState<SessionCategory>("lecture");
   const [description, setDescription] = useState("");
   const [maxAttendees, setMaxAttendees] = useState(100);
+  const [duration, setDuration] = useState(60);
 
   const resetForm = () => {
     setTopic("");
     setDate("");
     setTime("");
     setType("free_demo");
+    setCategory("lecture");
     setDescription("");
     setMaxAttendees(100);
+    setDuration(60);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -57,8 +62,10 @@ const ScheduleSessionDialog = ({
         date,
         time,
         type,
+        category,
         description: description || undefined,
         maxAttendees,
+        duration,
       });
 
       // Access session directly from result.data (not result.data.data)
@@ -206,6 +213,50 @@ const ScheduleSessionDialog = ({
                 <p className="text-sm font-medium">Paid Class</p>
                 <p className="text-xs text-muted-foreground">Enrolled only</p>
               </button>
+            </div>
+          </div>
+
+          {/* Category */}
+          <div>
+            <Label>Format</Label>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {(Object.keys(SESSION_CATEGORY_LABELS) as SessionCategory[]).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => setCategory(c)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    category === c
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {SESSION_CATEGORY_LABELS[c]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Duration */}
+          <div>
+            <Label>Duration</Label>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {SESSION_DURATIONS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => setDuration(d)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    duration === d
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {d < 60 ? `${d} min` : `${d / 60} h`}
+                </button>
+              ))}
             </div>
           </div>
 

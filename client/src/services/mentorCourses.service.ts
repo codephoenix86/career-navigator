@@ -28,6 +28,8 @@ export interface MentorCourseModule {
   duration: string;
   order: number;
   isFree: boolean;
+  body?: string;
+  isRequired?: boolean;
 }
 
 export interface MentorCourseDetail {
@@ -129,6 +131,9 @@ export const mentorCoursesService = {
       duration?: string;
       isFree?: boolean;
       order?: number;
+      body?: string;
+      isRequired?: boolean;
+      contentUrl?: string | null;
     },
   ): Promise<{ moduleId: string }> => {
     const { data } = await api.post<ApiEnvelope<{ moduleId: string }>>(
@@ -149,6 +154,8 @@ export const mentorCoursesService = {
       isFree: boolean;
       order: number;
       contentUrl: string | null;
+      body: string;
+      isRequired: boolean;
     }>,
   ): Promise<{ moduleId: string }> => {
     const { data } = await api.patch<ApiEnvelope<{ moduleId: string }>>(
@@ -156,6 +163,14 @@ export const mentorCoursesService = {
       body,
     );
     return data.data;
+  },
+
+  deleteModule: async (courseId: string, moduleId: string): Promise<void> => {
+    await api.delete(`/mentor/courses/${courseId}/modules/${moduleId}`);
+  },
+
+  reorderModules: async (courseId: string, moduleIds: string[]): Promise<void> => {
+    await api.patch(`/mentor/courses/${courseId}/modules/reorder`, { moduleIds });
   },
 
   uploadModuleFile: async (

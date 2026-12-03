@@ -9,6 +9,10 @@ export interface IModule {
   duration: string; // e.g. "45 min"
   order: number;
   isFree: boolean; // Free preview module
+  /** Lesson text for "notes" modules (markdown). */
+  body: string;
+  /** Counts toward course completion. */
+  isRequired: boolean;
 }
 
 export interface IPricing {
@@ -102,6 +106,15 @@ const moduleSchema = new Schema<IModule>(
     isFree: {
       type: Boolean,
       default: false,
+    },
+    body: {
+      type: String,
+      default: "",
+      maxlength: 20000,
+    },
+    isRequired: {
+      type: Boolean,
+      default: true,
     },
   },
   { _id: true },

@@ -32,6 +32,9 @@ export interface PlatformCourseModule {
   contentType: "video" | "pdf" | "notes" | "link";
   /** Null when locked (not enrolled and not a free preview) or when there is no file/link. */
   contentUrl: string | null;
+  /** Lesson text for reading modules (empty when locked). */
+  body?: string;
+  isRequired?: boolean;
   locked: boolean;
   completed: boolean;
   isFree: boolean;

@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import CourseModuleViewer, { MODULE_TYPE_META } from "@/components/student/CourseModuleViewer";
+import CourseQuizzes from "@/components/student/CourseQuizzes";
 import { studentCoursesService, type PlatformCourseModule } from "@/services/studentCourses.service";
 import { combinedInternshipsService } from "@/services/combinedInternships.service";
 import { useToast } from "@/hooks/use-toast";
@@ -304,6 +305,8 @@ const CourseDetail = () => {
               This course has no lessons yet.
             </p>
           )}
+
+          {enrolled && <CourseQuizzes courseId={courseId} />}
 
           <section className="space-y-3">
             <h3 className="font-display font-semibold text-foreground">About this course</h3>

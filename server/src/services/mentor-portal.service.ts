@@ -4,6 +4,8 @@ import { Enrollment } from "../models/enrollment.model.js";
 import { LiveSession } from "../models/live-session.model.js";
 import { Notification } from "../models/notification.model.js";
 import { User } from "../models/user.model.js";
+import { QuizAttempt } from "../models/quiz-attempt.model.js";
+import { CourseQuiz } from "../models/course-quiz.model.js";
 import { AppError } from "./auth.service.js";
 import { notificationService } from "./notification.service.js";
 
@@ -14,6 +16,7 @@ export const AT_RISK_RULES = {
   inactiveDays: 14,
   slowStartDays: 14,
   slowStartProgress: 25,
+  quizFailAttempts: 2,
 } as const;
 
 type EnrollmentLean = {
@@ -28,7 +31,10 @@ type EnrollmentLean = {
   createdAt: Date;
 };
 
-export function riskReasons(e: Pick<EnrollmentLean, "status" | "progress" | "enrolledAt" | "lastAccessedAt" | "createdAt">, now = new Date()): string[] {
+export function riskReasons(
+  e: Pick<EnrollmentLean, "status" | "progress" | "enrolledAt" | "lastAccessedAt" | "createdAt"> & { quizStruggle?: string | undefined },
+  now = new Date(),
+): string[] {
   if (e.status !== "active" || e.progress >= 100) return [];
   const reasons: string[] = [];
   const enrolledAt = e.enrolledAt ?? e.createdAt;
@@ -39,8 +45,55 @@ export function riskReasons(e: Pick<EnrollmentLean, "status" | "progress" | "enr
   if (enrolledDays > AT_RISK_RULES.slowStartDays && e.progress < AT_RISK_RULES.slowStartProgress) {
     reasons.push(`Only ${e.progress}% done after ${enrolledDays} days`);
   }
+  if (e.quizStruggle) reasons.push(e.quizStruggle);
   return reasons;
 }
+
+/**
+ * "studentId:courseId" → reason, for students still failing a quiz after
+ * AT_RISK_RULES.quizFailAttempts or more tries.
+ */
+async function quizStruggles(mentorId: Types.ObjectId): Promise<Map<string, string>> {
+  const rows = await QuizAttempt.aggregate<{
+    _id: { studentId: Types.ObjectId; courseId: Types.ObjectId; quizId: Types.ObjectId };
+    attempts: number;
+    best: number;
+    passed: boolean;
+    pending: number;
+  }>([
+    { $match: { mentorId } },
+    {
+      $group: {
+        _id: { studentId: "$studentId", courseId: "$courseId", quizId: "$quizId" },
+        attempts: { $sum: 1 },
+        best: { $max: "$percentage" },
+        passed: { $max: "$passed" },
+        pending: { $sum: { $cond: [{ $eq: ["$status", "pending_review"] }, 1, 0] } },
+      },
+    },
+    { $match: { passed: false, pending: 0, attempts: { $gte: AT_RISK_RULES.quizFailAttempts } } },
+  ]);
+  if (rows.length === 0) return new Map();
+  const titles = new Map(
+    (await CourseQuiz.find({ _id: { $in: rows.map((r) => r._id.quizId) } }).select("title").lean()).map((q) => [
+      q._id.toString(),
+      q.title,
+    ]),
+  );
+  const out = new Map<string, string>();
+  for (const r of rows) {
+    const key = `${r._id.studentId.toString()}:${r._id.courseId.toString()}`;
+    if (!out.has(key)) {
+      out.set(key, `Failing "${titles.get(r._id.quizId.toString()) ?? "quiz"}" (best ${r.best}% in ${r.attempts} tries)`);
+    }
+  }
+  return out;
+}
+
+const withStruggle = <T extends { studentId: Types.ObjectId; courseId: Types.ObjectId }>(e: T, m: Map<string, string>) => ({
+  ...e,
+  quizStruggle: m.get(`${e.studentId.toString()}:${e.courseId.toString()}`),
+});
 
 class MentorPortalService {
   private async myCourses(mentorId: string) {
@@ -74,7 +127,8 @@ class MentorPortalService {
       ? Math.round(enrollments.reduce((s, e) => s + (e.progress ?? 0), 0) / enrollments.length)
       : 0;
     const completedEnrollments = enrollments.filter((e) => e.status === "completed" || e.progress >= 100).length;
-    const atRisk = enrollments.filter((e) => riskReasons(e, now).length > 0).length;
+    const struggles = await quizStruggles(mid);
+    const atRisk = enrollments.filter((e) => riskReasons(withStruggle(e, struggles), now).length > 0).length;
 
     const upcoming = sessions.filter((s) => s.status === "scheduled" && new Date(s.scheduledAt) > now).length;
     const completedSessions = sessions.filter((s) => s.status === "completed").length;
@@ -135,6 +189,7 @@ class MentorPortalService {
     const enrollments = await Enrollment.find(filter)
       .sort({ updatedAt: -1 })
       .lean<EnrollmentLean[]>();
+    const struggles = await quizStruggles(mid);
 
     const students = await User.find({ _id: { $in: [...new Set(enrollments.map((e) => e.studentId.toString()))] } })
       .select("name email avatar college branch")
@@ -154,7 +209,7 @@ class MentorPortalService {
       const completedModules = (e.moduleProgress ?? []).filter(
         (m) => m.completed && required.has(m.moduleId.toString()),
       ).length;
-      const reasons = riskReasons(e, now);
+      const reasons = riskReasons(withStruggle(e, struggles), now);
       return {
         enrollmentId: e._id.toString(),
         studentId: e.studentId.toString(),
@@ -211,6 +266,7 @@ class MentorPortalService {
       .select("title modules")
       .lean();
     const courseById = new Map(courses.map((c) => [c._id.toString(), c]));
+    const struggles = await quizStruggles(mid);
 
     return {
       student: {
@@ -243,7 +299,7 @@ class MentorPortalService {
               completedAt: entry?.completedAt ? new Date(entry.completedAt).toISOString() : null,
             };
           });
-        const reasons = riskReasons(e, now);
+        const reasons = riskReasons(withStruggle(e, struggles), now);
         return {
           courseId: e.courseId.toString(),
           courseTitle: course?.title ?? "Course",

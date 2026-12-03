@@ -44,6 +44,16 @@ import {
   getMentorStudentProgress,
   listAtRiskStudents,
 } from "../controllers/mentor-portal.controller.js";
+import { createQuizSchema, updateQuizSchema, gradeAttemptSchema } from "../validators/quiz.validator.js";
+import {
+  listMentorQuizzes,
+  createMentorQuiz,
+  getMentorQuiz,
+  updateMentorQuiz,
+  deleteMentorQuiz,
+  getMentorQuizResults,
+  gradeMentorQuizAttempt,
+} from "../controllers/quiz.controller.js";
 
 const router = Router();
 
@@ -60,6 +70,15 @@ router.post("/notes", sendMentorNote);
 router.get("/notifications", listMentorNotifications);
 router.post("/notifications/read-all", markAllMentorNotificationsRead);
 router.patch("/notifications/:id/read", markMentorNotificationRead);
+
+// quizzes (MEN-08)
+router.get("/quizzes", listMentorQuizzes);
+router.post("/courses/:courseId/quizzes", validate(createQuizSchema), createMentorQuiz);
+router.get("/quizzes/:quizId", getMentorQuiz);
+router.patch("/quizzes/:quizId", validate(updateQuizSchema), updateMentorQuiz);
+router.delete("/quizzes/:quizId", deleteMentorQuiz);
+router.get("/quizzes/:quizId/results", getMentorQuizResults);
+router.patch("/quiz-attempts/:attemptId/grade", validate(gradeAttemptSchema), gradeMentorQuizAttempt);
 
 // course routes (specific paths before generic :courseId)
 router.get("/courses", listMentorCourses);

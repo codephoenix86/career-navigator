@@ -51,8 +51,8 @@ export const MENTOR_SIDEBAR_SECTIONS: AppShellNavSection[] = [
         icon: <MonitorPlay className={ic()} />,
       },
       {
-        to: "/mentor/assignments",
-        label: "Assignments",
+        to: "/mentor/quizzes",
+        label: "Quizzes",
         icon: <NotebookTabs className={ic()} />,
       },
       {

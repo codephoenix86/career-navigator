@@ -1,6 +1,6 @@
 // client/src/pages/mentor/MentorDashboard.tsx
 
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "@/components/DashboardLayout";
 import { MENTOR_SIDEBAR_SECTIONS } from "@/constants/mentor.sidebar";
 
@@ -8,7 +8,9 @@ import MentorHome from "./MentorHome";
 import MentorTrainings from "./MentorTrainings";
 import MentorClasses from "./MentorClasses";
 import MentorStudents from "./MentorStudents";
-import MentorAssignments from "./MentorAssignments";
+import MentorQuizzes from "./MentorQuizzes";
+import MentorQuizBuilderPage from "./MentorQuizBuilderPage";
+import MentorQuizResultsPage from "./MentorQuizResultsPage";
 import MentorProgress from "./MentorProgress";
 import MentorMessages from "./MentorMessage";
 import MentorSettings from "./MentorSetting";
@@ -125,17 +127,45 @@ const MentorDashboard = () => {
       />
 
       <Route
-        path="/assignments"
+        path="/quizzes"
         element={
           <DashboardLayout
             sections={MENTOR_SIDEBAR_SECTIONS}
             role="mentor"
-            title="Assignments"
+            title="Quizzes"
           >
-            <MentorAssignments />
+            <MentorQuizzes />
           </DashboardLayout>
         }
       />
+
+      <Route
+        path="/quizzes/:quizId"
+        element={
+          <DashboardLayout
+            sections={MENTOR_SIDEBAR_SECTIONS}
+            role="mentor"
+            title="Quiz builder"
+          >
+            <MentorQuizBuilderPage />
+          </DashboardLayout>
+        }
+      />
+
+      <Route
+        path="/quizzes/:quizId/results"
+        element={
+          <DashboardLayout
+            sections={MENTOR_SIDEBAR_SECTIONS}
+            role="mentor"
+            title="Quiz results"
+          >
+            <MentorQuizResultsPage />
+          </DashboardLayout>
+        }
+      />
+
+      <Route path="/assignments" element={<Navigate to="/mentor/quizzes" replace />} />
 
       <Route
         path="/progress"

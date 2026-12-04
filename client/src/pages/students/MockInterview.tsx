@@ -10,7 +10,7 @@ import {
 } from "@/services/mockInterview.service";
 import {
   studentPortalService,
-  type StudentJobItem,
+  type StudentJobCard,
 } from "@/services/studentPortal.service";
 import { useToast } from "@/hooks/use-toast";
 
@@ -55,7 +55,7 @@ const SKILL_TRACK_PRESETS: SkillTrackPreset[] = [
 export default function MockInterview() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [jobs, setJobs] = useState<StudentJobItem[]>([]);
+  const [jobs, setJobs] = useState<StudentJobCard[]>([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [selectedMode, setSelectedMode] = useState<"track" | "job">("track");
   const [selectedTrackId, setSelectedTrackId] = useState<string>(

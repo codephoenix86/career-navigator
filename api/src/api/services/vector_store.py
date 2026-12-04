@@ -6,6 +6,7 @@ import chromadb
 from chromadb.api.models.Collection import Collection
 
 from api.config import get_settings
+from api.services.embeddings import embedding_signature
 
 CollectionName = Literal[
     "job_descriptions",
@@ -30,12 +31,26 @@ def get_chroma_client() -> chromadb.ClientAPI:
     return chromadb.PersistentClient(path=str(persist_path))
 
 
-def get_collection(name: CollectionName) -> Collection:
+def get_vector_collection(name: str) -> Collection:
+    """Get or create a cosine collection tied to the current embedding space.
+
+    Vectors from a different model or size can't be compared (and Chroma
+    rejects mixed dimensions), so a collection built with another embedding
+    signature is dropped and recreated. All collections are caches that the
+    services re-fill from the request payloads.
+    """
     client = get_chroma_client()
-    return client.get_or_create_collection(
-        name=name,
-        metadata={"hnsw:space": "cosine"},
-    )
+    signature = embedding_signature()
+    metadata = {"hnsw:space": "cosine", "embedding": signature}
+    collection = client.get_or_create_collection(name=name, metadata=metadata)
+    if (collection.metadata or {}).get("embedding") != signature:
+        client.delete_collection(name)
+        collection = client.create_collection(name=name, metadata=metadata)
+    return collection
+
+
+def get_collection(name: CollectionName) -> Collection:
+    return get_vector_collection(name)
 
 
 def init_collections() -> list[str]:

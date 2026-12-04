@@ -10,17 +10,13 @@ from api.models.schemas import (
     JobIndexResponse,
 )
 from api.services.embeddings import embed_text
-from api.services.vector_store import get_chroma_client
+from api.services.vector_store import get_vector_collection
 
 JOB_COLLECTION_NAME = "job_descriptions"
 
 
 def _get_job_collection():
-    client = get_chroma_client()
-    return client.get_or_create_collection(
-        name=JOB_COLLECTION_NAME,
-        metadata={"hnsw:space": "cosine"},
-    )
+    return get_vector_collection(JOB_COLLECTION_NAME)
 
 
 def _compose_job_document(

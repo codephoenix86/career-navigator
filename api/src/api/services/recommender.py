@@ -9,18 +9,14 @@ from api.models.schemas import (
     CourseRecommendationResponse,
     RecommendedCourseItem,
 )
-from api.services.embeddings import embed_text
-from api.services.vector_store import get_chroma_client
+from api.services.embeddings import embed_text, embed_texts
+from api.services.vector_store import get_vector_collection
 
 COURSE_COLLECTION_NAME = "platform_courses"
 
 
 def _get_course_collection():
-    client = get_chroma_client()
-    return client.get_or_create_collection(
-        name=COURSE_COLLECTION_NAME,
-        metadata={"hnsw:space": "cosine"},
-    )
+    return get_vector_collection(COURSE_COLLECTION_NAME)
 
 
 def _compose_course_doc(course: CourseCatalogItem) -> str:
@@ -56,23 +52,18 @@ def _sync_courses_to_chroma(courses: list[CourseCatalogItem]) -> dict[str, list[
     collection = _get_course_collection()
     ids: list[str] = []
     docs: list[str] = []
-    embeddings: list[list[float]] = []
     metadatas: list[dict[str, Any]] = []
-    vec_map: dict[str, list[float]] = {}
 
     for course in courses:
         cid = course.course_id.strip()
         if not cid:
             continue
         doc = _compose_course_doc(course)
-        vec = embed_text(doc)
         canonical_skills = [
             normalize_skill_name(s) for s in course.skills_taught if s and s.strip()
         ]
         ids.append(cid)
         docs.append(doc)
-        embeddings.append(vec)
-        vec_map[cid] = vec
         metadatas.append(
             {
                 "title": course.title.strip(),
@@ -82,6 +73,10 @@ def _sync_courses_to_chroma(courses: list[CourseCatalogItem]) -> dict[str, list[
                 "skills_json": json.dumps(canonical_skills),
             }
         )
+
+    # One batched (and cached) embedding call for the whole catalogue.
+    embeddings = embed_texts(docs)
+    vec_map: dict[str, list[float]] = dict(zip(ids, embeddings))
 
     if ids:
         collection.upsert(

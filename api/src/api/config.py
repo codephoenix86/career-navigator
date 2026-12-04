@@ -14,7 +14,9 @@ class Settings(BaseSettings):
 
     google_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
-    embedding_model: str = "all-MiniLM-L6-v2"
+    # Gemini embedding API (no local model, so the service fits in ~300 MB RAM).
+    embedding_model: str = "gemini-embedding-001"
+    embedding_dimensions: int = 768
     chroma_persist_dir: str = "./chroma_data"
 
     model_config = SettingsConfigDict(

@@ -1723,10 +1723,24 @@ async function seed() {
 
   /* ────────────────────── 15. SAVED JOBS & MOCK INTERVIEW SESSIONS ────────────────────── */
   console.log("🔖 Creating saved jobs and mock interview sessions...");
+  const sourceEnumValues =
+    (SavedJob.schema.path("source") as { enumValues?: string[] } | undefined)
+      ?.enumValues ?? [];
+  const validSource =
+    sourceEnumValues.find((v) => v !== "external") ??
+    sourceEnumValues[0] ??
+    "portal";
+
   const savedJobDocs = students.slice(0, 8).flatMap((student, idx) =>
     pickN(activeJobs, 2).map((job) => ({
       studentId: student._id,
       jobId: job._id,
+      source: validSource,
+      jobKey: `${validSource}:${job._id.toString()}`,
+      title: job.title,
+      company: job.company,
+      location: job.location,
+      stipend: job.stipend,
       createdAt: pastDate(idx + 1),
     })),
   );
@@ -1735,9 +1749,11 @@ async function seed() {
   const demoJob = activeJobs[0]!;
   const interviewSessions = await InterviewSession.insertMany([
     {
+      sessionId: "intv_demo_seed_001",
       studentId: students[0]!._id,
       jobId: demoJob._id,
       jobTitle: demoJob.title,
+      jobContext: `${demoJob.title} at ${demoJob.company} — Required skills: ${(demoJob.skills ?? []).join(", ")}`,
       requiredSkills: demoJob.skills,
       status: "completed",
       currentRound: 3,

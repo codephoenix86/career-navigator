@@ -17,18 +17,14 @@ from api.models.schemas import (
 )
 from api.services.embeddings import embed_text
 from api.services.llm_retry import invoke_chain_with_retry
-from api.services.vector_store import get_chroma_client
+from api.services.vector_store import get_vector_collection
 
 QUESTION_BANK_COLLECTION = "question_bank"
 DUPLICATE_SIMILARITY_THRESHOLD = 0.88
 
 
 def _get_question_bank_collection():
-    client = get_chroma_client()
-    return client.get_or_create_collection(
-        name=QUESTION_BANK_COLLECTION,
-        metadata={"hnsw:space": "cosine"},
-    )
+    return get_vector_collection(QUESTION_BANK_COLLECTION)
 
 
 def _cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:

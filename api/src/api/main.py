@@ -16,7 +16,7 @@ from api.routers.interview import router as interview_router
 from api.routers.matching import router as matching_router
 from api.routers.recommendations import router as recommendations_router
 from api.routers.skills import router as skills_router
-from api.services.embeddings import embed_text
+from api.services.embeddings import embedding_signature
 from api.services.vector_store import get_collection, init_collections
 
 settings = get_settings()
@@ -84,24 +84,17 @@ async def health_check(response: Response) -> dict[str, object]:
         }
         vector_database_ready = False
 
-    try:
-        embedding = await run_in_threadpool(embed_text, "Career Navigator health check")
-        services["embedding_model"] = {
-            "status": "up" if embedding else "down",
-            "name": settings.embedding_model,
-            "dimensions": len(embedding),
-        }
-        embedding_model_ready = bool(embedding)
-    except Exception as error:
-        logger.exception("Embedding model health check failed")
-        services["embedding_model"] = {
-            "status": "down",
-            "name": settings.embedding_model,
-            "error": type(error).__name__,
-        }
-        embedding_model_ready = False
-
     generative_model_configured = bool(settings.google_api_key.strip())
+    # Embeddings are a Gemini API call; the health check (polled every 30s)
+    # only reports configuration so it never spends API quota.
+    services["embedding_model"] = {
+        "status": "configured" if generative_model_configured else "not_configured",
+        "provider": "Google Gemini",
+        "name": settings.embedding_model,
+        "dimensions": settings.embedding_dimensions,
+        "signature": embedding_signature(),
+        "connectivity": "not_checked",
+    }
     services["generative_model"] = {
         "status": "configured" if generative_model_configured else "not_configured",
         "provider": "Google Gemini",
@@ -110,7 +103,7 @@ async def health_check(response: Response) -> dict[str, object]:
         "connectivity": "not_checked",
     }
 
-    core_services_ready = vector_database_ready and embedding_model_ready
+    core_services_ready = vector_database_ready
     status = (
         "unhealthy"
         if not core_services_ready

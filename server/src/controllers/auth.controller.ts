@@ -1,10 +1,9 @@
 import type { Request, Response } from "express";
-import fs from "fs";
-import path from "path";
 import { authService, AppError } from "../services/auth.service.js";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
 import { ENV } from "../config/env.js";
 import { User } from "../models/user.model.js";
+import { fileStorage } from "../services/file-storage.service.js";
 
 // ── Cookie Options ───────────────────────────────────
 // Production: SameSite=None + Secure so cookies are sent on cross-origin
@@ -207,23 +206,6 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-const tryDeleteLocalAvatar = (avatarUrlOrPath: string | null): void => {
-  try {
-    if (!avatarUrlOrPath) return;
-    if (!avatarUrlOrPath.startsWith("/uploads/avatars/")) return;
-
-    const relative = avatarUrlOrPath.replace(/^\/uploads\/avatars\//, "");
-    if (!relative || relative.includes("..") || path.isAbsolute(relative)) return;
-
-    const filePath = path.join(process.cwd(), "uploads", "avatars", relative);
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
-    }
-  } catch {
-    // best-effort cleanup
-  }
-};
-
 // ── UPLOAD / REPLACE AVATAR ───────────────────────────
 export const uploadMyAvatar = async (
   req: Request,
@@ -247,12 +229,11 @@ export const uploadMyAvatar = async (
       return;
     }
 
-    // delete previous local avatar if any (best effort)
-    tryDeleteLocalAvatar(user.avatar ?? null);
-
-    const avatarPath = `/uploads/avatars/${file.filename}`;
+    const previous = user.avatar ?? null;
+    const avatarPath = await fileStorage.storeUpload("avatars", file);
     user.avatar = avatarPath;
     await user.save();
+    if (previous && previous !== avatarPath) void fileStorage.removeByPublicPath(previous);
 
     sendSuccess(res, 200, "Avatar updated successfully", {
       avatar: avatarPath,

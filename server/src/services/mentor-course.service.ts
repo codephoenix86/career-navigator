@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import { Course } from "../models/course.model.js";
 import { Enrollment } from "../models/enrollment.model.js";
 import { AppError } from "./auth.service.js";
+import { fileStorage } from "./file-storage.service.js";
 import type { z } from "zod";
 import type {
   createMentorCourseSchema,
@@ -274,6 +275,7 @@ class MentorCourseService {
     if (input.duration !== undefined) sub.duration = input.duration;
     if (input.isFree !== undefined) sub.isFree = input.isFree;
     if (input.order !== undefined) sub.order = input.order;
+    const previousContentUrl = sub.contentUrl ?? null;
     if (input.contentUrl !== undefined) {
       sub.contentUrl = input.contentUrl;
     }
@@ -282,6 +284,9 @@ class MentorCourseService {
     if (input.isRequired !== undefined) sub.isRequired = input.isRequired;
 
     await doc.save();
+    if (previousContentUrl && previousContentUrl !== (sub.contentUrl ?? null)) {
+      void fileStorage.removeByPublicPath(previousContentUrl);
+    }
     if (requiredChanged) await this.recomputeProgress(doc);
     return { moduleId };
   }
@@ -295,6 +300,8 @@ class MentorCourseService {
     assertOwnCourse(mentorId, course);
     const doc = course!;
     const before = doc.modules.length;
+    const removedUrl =
+      doc.modules.find((m) => (m as unknown as { _id: Types.ObjectId })._id.toString() === moduleId)?.contentUrl ?? null;
     doc.modules = doc.modules.filter(
       (m) => (m as unknown as { _id: Types.ObjectId })._id.toString() !== moduleId,
     ) as typeof doc.modules;
@@ -306,6 +313,7 @@ class MentorCourseService {
       { $pull: { moduleProgress: { moduleId: new Types.ObjectId(moduleId) } } },
     );
     await this.recomputeProgress(doc);
+    void fileStorage.removeByPublicPath(removedUrl);
     return { moduleId, remaining: doc.modules.length };
   }
 

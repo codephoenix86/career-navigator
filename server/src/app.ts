@@ -1,6 +1,5 @@
 import express from "express";
 import mongoose from "mongoose";
-import path from "path";
 import fs from "fs";
 import cookieParser from "cookie-parser";
 import requestIp from "request-ip";
@@ -20,13 +19,13 @@ import matchRoutes from "./routes/match.routes.js";
 import publicStatsRoutes from "./routes/public-stats.routes.js";
 import { ENV } from "./config/env.js";
 import { checkAIServiceHealth } from "./services/ai-client.service.js";
+import { fileStorage, keyFromPublicPath } from "./services/file-storage.service.js";
 
 const app = express();
 
-// Ensure uploads dirs exist even if deleted manually.
-const uploadsDir = path.join(process.cwd(), "uploads");
-fs.mkdirSync(path.join(uploadsDir, "resumes"), { recursive: true });
-fs.mkdirSync(path.join(uploadsDir, "avatars"), { recursive: true });
+// Local driver keeps files under ./uploads; S3 driver needs no local dir.
+const uploadsDir = fileStorage.localRoot;
+if (fileStorage.driver === "local") fs.mkdirSync(uploadsDir, { recursive: true });
 
 // ── Core Middleware ───────────────────────────────────
 app.use(express.json({ limit: "10mb" }));
@@ -67,9 +66,26 @@ app.use((req, res, next) => {
   next();
 });
 
-// ── Static uploads (resume files) ───────────────────
+// ── Uploaded files (FOUND-06) ───────────────────────
+// Stored paths stay "/uploads/<folder>/<name>". With S3 the bucket is private
+// and we redirect to a short-lived signed URL; locally we serve from disk.
 const serveUploads = express.static(uploadsDir, { fallthrough: true });
 app.use("/uploads", (req, res, next) => {
+  const signedUrl = fileStorage.signedUrl;
+  if (signedUrl) {
+    const key = keyFromPublicPath(`/uploads${req.path}`);
+    if (!key) {
+      res.sendStatus(404);
+      return;
+    }
+    signedUrl(key)
+      .then((url) => {
+        res.setHeader("Cache-Control", "private, max-age=300");
+        res.redirect(302, url);
+      })
+      .catch(next);
+    return;
+  }
   serveUploads(req, res, (err) => {
     if (err && (err as { code?: string }).code === "ENOENT") {
       res.sendStatus(404);

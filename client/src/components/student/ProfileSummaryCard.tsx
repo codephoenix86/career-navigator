@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import SkillList from "@/components/SkillList";
 import type { StudentProfile } from "@/services/studentProfile.service";
+import { resolveFileUrl } from "@/lib/url";
 
 interface ProfileSummaryCardProps {
   profile: StudentProfile;
@@ -148,7 +149,7 @@ const ProfileSummaryCard = ({ profile, onUploadResume, isUploading }: ProfileSum
               <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
               {profile.resumeUrl ? (
                 <a
-                  href={profile.resumeUrl}
+                  href={resolveFileUrl(profile.resumeUrl) ?? undefined}
                   target="_blank"
                   rel="noreferrer"
                   className="truncate text-sm font-medium text-foreground hover:text-primary hover:underline"

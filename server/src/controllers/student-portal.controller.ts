@@ -9,6 +9,7 @@ import { studentSavedJobService } from "../services/student-saved-job.service.js
 import { studentAssessmentService } from "../services/student-assessment.service.js";
 import { notificationService } from "../services/notification.service.js";
 import { User } from "../models/user.model.js";
+import { fileStorage } from "../services/file-storage.service.js";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
 import { AppError } from "../services/auth.service.js";
 import {
@@ -467,15 +468,14 @@ export const postResumeUpload = async (
       return;
     }
 
-    const base = `${req.protocol}://${req.get("host")}`;
-    const publicPath = `/uploads/resumes/${file.filename}`;
-    const fileUrl = `${base}${publicPath}`;
-
-    const user = await User.findById(req.user!.userId).select("_id");
+    const user = await User.findById(req.user!.userId).select("_id resumeUrl");
     if (!user) {
       res.status(404).json({ success: false, message: "Student not found" });
       return;
     }
+    const previous = user.resumeUrl ?? null;
+    // Stored as a host-independent path; the client resolves it against the API origin.
+    const fileUrl = await fileStorage.storeUpload("resumes", file);
 
     const parsed = await studentProfileService.parseAndSaveStudentResume(
       req.user!.userId,
@@ -488,6 +488,7 @@ export const postResumeUpload = async (
       fileUrl,
       parsed.parsedResume,
     );
+    if (previous && previous !== fileUrl) void fileStorage.removeByPublicPath(previous);
 
     sendSuccess(res, 200, "Resume uploaded", {
       url: fileUrl,

@@ -46,4 +46,12 @@ export const ENV = {
   aiServiceApiKey:
     process.env.AI_SERVICE_API_KEY || "change-me-to-a-strong-internal-secret",
   aiServiceTimeoutMs: Number(process.env.AI_SERVICE_TIMEOUT_MS) || 30_000,
+
+  // FOUND-06 file storage: "local" (disk, dev default) or "s3".
+  STORAGE_DRIVER: (process.env["STORAGE_DRIVER"] === "s3" ? "s3" : "local") as "local" | "s3",
+  AWS_REGION: process.env["AWS_REGION"] || "ap-south-1",
+  S3_BUCKET: process.env["S3_BUCKET"] ?? "",
+  S3_PREFIX: process.env["S3_PREFIX"] ?? "",
+  // Optional: S3-compatible endpoint (MinIO/LocalStack) for local testing.
+  S3_ENDPOINT: process.env["S3_ENDPOINT"] ?? "",
 } as const;

@@ -1,25 +1,31 @@
+import crypto from "crypto";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import multer from "multer";
 import type { Request } from "express";
 
-const uploadDir = path.join(process.cwd(), "uploads", "resumes");
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const avatarDir = path.join(process.cwd(), "uploads", "avatars");
-fs.mkdirSync(avatarDir, { recursive: true });
-
-const courseContentDir = path.join(process.cwd(), "uploads", "course-content");
-fs.mkdirSync(courseContentDir, { recursive: true });
+/**
+ * Uploads land in a temp dir first; controllers then hand them to
+ * fileStorage (local disk or S3). Streaming from disk keeps large course
+ * videos out of memory on small servers.
+ */
+const tempDir = path.join(os.tmpdir(), "career-navigator-uploads");
+fs.mkdirSync(tempDir, { recursive: true });
+const uploadDir = tempDir;
+/** Unguessable file name: owner, time and random suffix. */
+const uniqueName = (req: Request, ext: string) =>
+  `${req.user?.userId ?? "anon"}-${Date.now()}-${crypto.randomBytes(8).toString("hex")}${ext}`;
+const avatarDir = tempDir;
+const courseContentDir = tempDir;
 
 const storage = multer.diskStorage({
   destination: (_req: Request, _file, cb) => {
     cb(null, uploadDir);
   },
   filename: (req: Request, file, cb) => {
-    const userId = req.user?.userId ?? "anon";
     const ext = path.extname(file.originalname) || ".pdf";
-    cb(null, `${userId}-${Date.now()}${ext}`);
+    cb(null, uniqueName(req, ext));
   },
 });
 
@@ -45,14 +51,13 @@ const avatarStorage = multer.diskStorage({
     cb(null, avatarDir);
   },
   filename: (req: Request, file, cb) => {
-    const userId = req.user?.userId ?? "anon";
     const extFromMime =
       file.mimetype === "image/png"
         ? ".png"
         : file.mimetype === "image/webp"
           ? ".webp"
           : ".jpg";
-    cb(null, `${userId}-${Date.now()}${extFromMime}`);
+    cb(null, uniqueName(req, extFromMime));
   },
 });
 
@@ -74,9 +79,8 @@ const courseContentStorage = multer.diskStorage({
     cb(null, courseContentDir);
   },
   filename: (req: Request, file, cb) => {
-    const userId = req.user?.userId ?? "anon";
     const ext = path.extname(file.originalname) || ".bin";
-    cb(null, `${userId}-${Date.now()}${ext}`);
+    cb(null, uniqueName(req, ext));
   },
 });
 

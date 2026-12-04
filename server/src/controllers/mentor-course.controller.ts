@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { sendSuccess, sendError } from "../utils/response.utils.js";
 import { AppError } from "../services/auth.service.js";
 import { mentorCourseService } from "../services/mentor-course.service.js";
+import { fileStorage } from "../services/file-storage.service.js";
 
 function routeParam(
   value: string | string[] | undefined,
@@ -164,7 +165,7 @@ export const uploadMentorModuleContent = async (
       sendError(res, 400, "File required (field name: file)");
       return;
     }
-    const publicUrl = `/uploads/course-content/${file.filename}`;
+    const publicUrl = await fileStorage.storeUpload("course-content", file);
     await mentorCourseService.setModuleContentUrlFromUpload(
       req.user!.userId,
       courseId,

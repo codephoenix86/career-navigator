@@ -1,6 +1,6 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import { callAIWithFallback } from "./ai-client.service.js";
+import { fileStorage, keyFromPublicPath } from "./file-storage.service.js";
 
 export interface ExtractedSkill {
   canonical: string;
@@ -58,8 +58,9 @@ function buildEmptyFallback(
 
 /**
  * Resolve a stored resume path or URL into a FastAPI ResumeParseRequest payload.
- * - Remote http(s) URLs (Cloudinary/S3) are forwarded as `file_url`.
- * - Local disk paths (e.g., `/uploads/resumes/abc.pdf`) are read from disk and base64-encoded.
+ * - Our uploads (`/uploads/resumes/abc.pdf`) are read from file storage and base64-encoded.
+ * - Other http(s) URLs are forwarded as `file_url`.
+ * - Arbitrary local paths are rejected.
  */
 async function buildParsePayload(
   filePathOrUrl: string,
@@ -72,6 +73,13 @@ async function buildParsePayload(
     path.basename(trimmed.split("?")[0] ?? "") ||
     "resume.pdf";
 
+  // Our own uploads ("/uploads/resumes/x.pdf", or an old absolute URL to it)
+  // are read from storage (disk or S3) — never fetched over HTTP.
+  if (keyFromPublicPath(trimmed)?.startsWith("resumes/")) {
+    const fileBuffer = await fileStorage.readByPublicPath(trimmed);
+    if (fileBuffer) return { file_base64: fileBuffer.toString("base64"), filename: derivedName };
+  }
+
   if (isRemoteUrl) {
     return {
       file_url: trimmed,
@@ -79,17 +87,7 @@ async function buildParsePayload(
     };
   }
 
-  // Normalize "/uploads/resumes/file.pdf" -> "<server-root>/uploads/resumes/file.pdf"
-  const relativePath = trimmed.replace(/^[/\\]+/, "");
-  const absolutePath = path.isAbsolute(trimmed)
-    ? trimmed
-    : path.resolve(process.cwd(), relativePath);
-
-  const fileBuffer = await fs.readFile(absolutePath);
-  return {
-    file_base64: fileBuffer.toString("base64"),
-    filename: derivedName,
-  };
+  throw new Error("Unsupported resume location");
 }
 
 /**

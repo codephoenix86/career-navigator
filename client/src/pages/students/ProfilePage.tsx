@@ -1,3 +1,4 @@
+import { resolveFileUrl } from "@/lib/url";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -531,7 +532,7 @@ const ProfilePage = () => {
           </label>
 
           {profile?.resumeUrl && (
-            <a href={profile.resumeUrl} target="_blank" rel="noreferrer">
+            <a href={resolveFileUrl(profile.resumeUrl) ?? undefined} target="_blank" rel="noreferrer">
               <Button type="button" variant="outline">View Resume</Button>
             </a>
           )}

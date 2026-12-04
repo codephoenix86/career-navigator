@@ -1,3 +1,4 @@
+import { resolveFileUrl } from "@/lib/url";
 import { useCallback, useEffect, useState } from "react";
 import ResumeUpload from "@/components/ResumeUpload";
 import { ResumeExtractionReview } from "@/components/student/ResumeExtractionReview";
@@ -297,7 +298,7 @@ const ResumePage = () => {
           disabled={isUploading}
         />
         {profile?.resumeUrl ? (
-          <a href={profile.resumeUrl} target="_blank" rel="noreferrer">
+          <a href={resolveFileUrl(profile.resumeUrl) ?? undefined} target="_blank" rel="noreferrer">
             <Button type="button" variant="outline">
               View Resume
             </Button>
